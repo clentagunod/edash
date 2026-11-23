@@ -548,7 +548,7 @@ export function isDirectoryUser(profile) {
 }
 
 function assertDirectoryUser(profile) {
-  if (!isDirectoryUser(profile)) throw new Error("Developer accounts can only be managed directly in Firestore.");
+  if (!isDirectoryUser(profile)) throw new Error("Developer accounts can only be managed in Developer Console.");
 }
 
 function fsTeacherAssignmentsFromProfile_(profile = {}) {

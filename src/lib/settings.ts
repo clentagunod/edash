@@ -34,8 +34,11 @@ export function initSettingsPage() {
     adminConsoleOption.hidden = !isSchoolAdmin();
     adminConsoleOption.href = appPageHref('manage-users.html');
   }
-  const developerSettingsOption = document.getElementById('developerSettingsOption');
-  if (developerSettingsOption) developerSettingsOption.hidden = !isDeveloper();
+  const developerSettingsOption = document.querySelector<HTMLAnchorElement>('#developerSettingsOption');
+  if (developerSettingsOption) {
+    developerSettingsOption.hidden = !isDeveloper();
+    developerSettingsOption.href = appPageHref('developer-console.html');
+  }
   let photoURL = String(profile.photoURL || '');
   let sourceImage: HTMLImageElement | null = null;
   let imageObjectUrl = '';

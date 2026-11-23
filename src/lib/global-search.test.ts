@@ -5,6 +5,7 @@ vi.mock('./app-config', () => ({
   APP_PAGE_PREFIX: 'pages/',
   isVisitorSession: () => false,
   isSchoolAdmin: () => role.value === 'School Admin',
+  isDeveloper: () => role.value === 'Developer',
   appRole: () => role.value,
   normalizedAppRole: (value: string) => value,
   canViewGradesProfile: () => true,
@@ -101,6 +102,21 @@ describe('global search', () => {
     input.value = 'print card';
     input.dispatchEvent(new Event('input', { bubbles: true }));
     expect(document.querySelector('#globalSearchResults')?.textContent).toContain('Print Card');
+  });
+
+  it.each(['School Admin', 'Registrar', 'Teacher', 'Visitor', 'Developer'])('restricts Developer Console search to Developer accounts (%s)', (value) => {
+    role.value = value;
+    mountGlobalSearch(NAV);
+    const input = document.querySelector<HTMLInputElement>('#globalSearchInput')!;
+    input.value = 'Developer Console';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    const results = document.querySelector('#globalSearchResults')!.textContent;
+    if (value === 'Developer') {
+      expect(results).toContain('School Information');
+      expect(results).toContain('User Management');
+    } else {
+      expect(results).not.toContain('Developer Console');
+    }
   });
 
   it('does not add suggested pages to recent component history', () => {

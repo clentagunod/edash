@@ -42,7 +42,7 @@ const { sentenceCaseName } = await import('./learner-list');
 const firestoreApi = await import('./firestore-api');
 const demoData = await import('./demo-data');
 
-describe('manually assigned Developer role', () => {
+describe('Developer role boundaries', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     sessionStorage.clear();
@@ -106,16 +106,16 @@ describe('manually assigned Developer role', () => {
   });
 
   it('blocks Developer assignment and account modification through the client API', async () => {
-    await expect(firestoreApi.fsAddUser({ role: 'Developer' })).rejects.toThrow(/directly in Firestore/);
-    await expect(firestoreApi.fsUpdateUser('teacher', { role: 'Developer' })).rejects.toThrow(/directly in Firestore/);
+    await expect(firestoreApi.fsAddUser({ role: 'Developer' })).rejects.toThrow(/Developer Console/);
+    await expect(firestoreApi.fsUpdateUser('teacher', { role: 'Developer' })).rejects.toThrow(/Developer Console/);
     const batch = vi.spyOn(mockDb, 'batch');
     vi.spyOn(mockDb, 'collection').mockReturnValue({ doc: () => ({
       get: async () => ({ exists: true, data: () => ({ role: 'Developer' }) }),
     }) } as never);
     const removeAuth = vi.spyOn(LPSApi, 'deleteAuthUsers');
-    await expect(firestoreApi.fsUpdateUser('dev', { role: 'Teacher' })).rejects.toThrow(/directly in Firestore/);
-    await expect(firestoreApi.fsDeleteUser('dev')).rejects.toThrow(/directly in Firestore/);
-    await expect(firestoreApi.fsDeleteUsers(['dev'])).rejects.toThrow(/directly in Firestore/);
+    await expect(firestoreApi.fsUpdateUser('dev', { role: 'Teacher' })).rejects.toThrow(/Developer Console/);
+    await expect(firestoreApi.fsDeleteUser('dev')).rejects.toThrow(/Developer Console/);
+    await expect(firestoreApi.fsDeleteUsers(['dev'])).rejects.toThrow(/Developer Console/);
     expect(batch).not.toHaveBeenCalled();
     expect(removeAuth).not.toHaveBeenCalled();
   });

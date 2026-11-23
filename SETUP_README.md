@@ -50,15 +50,16 @@ For each school:
 
 Do not use a service-account key as the browser Firebase config. Keep privileged keys outside the project folder, for example `C:\secure\firebase-admin\school-admin.json`.
 
-### 3.1. Manually assign the Developer role
+### 3.1. Bootstrap Developer access and configure Developer Console
 
 Developer has the same application access as School Admin, is omitted from the
 user directory (including its search and adviser lists), and does not create
-entries in the application's Audit Log. Only Developers see the non-clickable
-**Developer Settings — In development** option beside Admin Console in Settings.
-The role is never offered in account creation or editing.
+entries in the application's Audit Log. Only Developers see **Developer Console**
+beside Admin Console in Settings. Its School Information and User Management
+sections use a separate privileged server API. The role is never offered in
+ordinary Admin Console account creation or editing.
 
-For each school where you need this account:
+To bootstrap the first Developer account in a trusted school:
 
 1. Create the account in that school's **Firebase Authentication**, or use an
    existing account, and copy its UID.
@@ -81,8 +82,17 @@ For each school where you need this account:
    Developer accounts and accepts Developer callers.
 6. Sign out and back in to refresh the account profile.
 
-Change or remove the Developer role manually in Firestore. Remove its Auth account
-manually in Firebase Authentication if required. Database restores preserve existing
+Configure and deploy the server API using the server-only credentials, registry
+project, and trusted tenant project allowlist in [Developer Console setup](./docs/developer-console.md).
+An active Developer in a trusted tenant can then edit registered school information
+and grant or revoke Developer access for existing staff school-wise. Promotions
+preserve the previous staff role; revocations restore it. Manually bootstrapped
+Developer accounts require an explicit staff role when revoking access. Accounts
+cannot revoke their own Developer access. A trusted operator can still repair roles
+directly in Firestore if server setup or access is unavailable.
+
+Remove a Developer's Auth account manually in Firebase Authentication if required.
+Database restores preserve existing
 Developer profiles and their subcollections, and skip Developer profiles supplied
 by a backup; a backup cannot assign this role. Full database backups can contain
 Developer profiles; hiding the directory entry does not hide database contents

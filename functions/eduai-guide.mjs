@@ -1,7 +1,7 @@
 import guideEntries from './eduai-knowledge.json' with { type: 'json' };
 import rolePolicies from './eduai-role-policies.json' with { type: 'json' };
 
-export const PRODUCT_GUIDE_VERSION = '2.0';
+export const PRODUCT_GUIDE_VERSION = '2.1';
 export const PRODUCT_GUIDE_MAX_CHARACTERS = 14000;
 const MAX_ENTRIES = 8;
 const STOP_WORDS = new Set('a about an and are as at be can could do does for from have how i in is it me my of on or our please the their this to use what when where which with would you your paano saan ang ng mga ko ako ba po website page'.split(' '));
@@ -26,7 +26,7 @@ export function selectEduAiGuideEntries(question, role, history = []) {
   const previousQuestions = Array.isArray(history) ? history.filter(message => message?.role === 'user' && typeof message.content === 'string').slice(-2) : [];
   const previous = followUp ? new Set(tokens(previousQuestions.map(message => message.content.slice(0, 2000)).join(' '))) : new Set();
   const broad = /\b(all|every|whole|complete|overview|sidebar|navigation|directory|lahat)\b/i.test(current);
-  const ranked = guideEntries.filter(entry => !entry.roles || entry.roles.includes(guideRole)).map(entry => {
+  const ranked = guideEntries.filter(entry => !entry.roles || entry.roles.includes(role) || entry.roles.includes(guideRole)).map(entry => {
     const keyText = entry.keywords.join(' ');
     const currentScore = overlap(entry.title, query) * 5 + overlap(keyText, query) * 3;
     const bodyMatches = overlap(entry.guidance, query);

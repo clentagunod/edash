@@ -1,0 +1,65 @@
+.developer-console-page { --developer-font-size: 14px; }
+.developer-console-page .admin-nav-copy strong { font-size: 12px; }
+.developer-console-page .admin-nav-copy small { font-size: 10px; }
+.developer-school-picker { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 1.4fr) auto; align-items: center; gap: 18px; padding: 18px 20px; }
+.developer-school-picker > label { display: grid; gap: 5px; color: var(--ink-900); font-size: var(--developer-font-size); }
+.developer-school-picker > label > span { color: var(--ink-500); font-size: 12px; }
+.developer-school-picker select, .developer-field input, .developer-field select { box-sizing: border-box; width: 100%; min-width: 0; min-height: 42px; padding: 10px 12px; border: 1px solid var(--line-200); border-radius: 8px; background: var(--bg-card); color: var(--ink-900); font: inherit; font-size: var(--developer-font-size); }
+.developer-school-picker select:focus-visible, .developer-field input:focus-visible, .developer-field select:focus-visible { outline: 3px solid var(--blue-100); outline-offset: 2px; border-color: var(--blue-600); }
+.developer-school-form { display: grid; gap: 18px; }
+.developer-school-form > .admin-section-label { margin-bottom: 0; }
+.developer-fieldset { min-width: 0; margin: 0; padding: 12px 20px 22px; border: 1px solid var(--line-200); border-radius: 13px; }
+.developer-fieldset > legend { max-width: 100%; padding: 0 8px; color: var(--ink-900); font-size: 15px; font-weight: 750; }
+.developer-section-description { margin: 4px 0 18px; color: var(--ink-500); font-size: 13px; line-height: 1.65; }
+.developer-field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.developer-field { display: grid; min-width: 0; align-content: start; gap: 7px; color: var(--ink-700); font-size: var(--developer-font-size); font-weight: 650; }
+.developer-field small, .developer-check small, .developer-role-actions > small { display: block; color: var(--ink-500); font-size: 12px; font-weight: 400; line-height: 1.5; overflow-wrap: anywhere; }
+.developer-field input[readonly] { background: var(--bg-page); color: var(--ink-500); }
+.developer-fieldset:disabled, .developer-console-page button:disabled, .developer-console-page select:disabled { opacity: .65; }
+.developer-console-page button:disabled { cursor: default; }
+.developer-check { display: flex; align-items: flex-start; align-self: center; gap: 11px; min-width: 0; color: var(--ink-700); font-size: var(--developer-font-size); }
+.developer-check input { width: 18px; height: 18px; flex: 0 0 auto; margin-top: 2px; accent-color: var(--blue-600); }
+.developer-check > span { display: grid; gap: 4px; }
+.developer-save-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 20px; }
+.developer-actions { display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: center; gap: 10px; }
+.developer-status { min-height: 1em; margin: 0; color: var(--ink-500); font-size: 13px; line-height: 1.65; }
+.developer-error { color: var(--danger-600, #c53030); font-size: 14px; line-height: 1.65; overflow-wrap: anywhere; }
+.developer-state { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; min-height: 100px; padding: 20px; color: var(--ink-500); font-size: 14px; text-align: center; }
+.developer-state > p { flex-basis: 100%; margin: 0; }
+.developer-user-panel { padding: 20px; }
+.developer-user-toolbar { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.developer-user-toolbar > label { width: min(100%, 400px); }
+.developer-user-toolbar > button { flex: 0 0 auto; min-height: 42px; }
+.developer-table-scroll { overflow-x: auto; margin-top: 16px; border: 1px solid var(--line-200); border-radius: 10px; }
+.developer-user-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
+.developer-user-table th { padding: 13px 15px; border-bottom: 1px solid var(--line-200); background: var(--bg-page); color: var(--ink-500); font-size: 12px; font-weight: 750; }
+.developer-user-table td { padding: 15px; border-bottom: 1px solid var(--line-100); vertical-align: middle; color: var(--ink-700); }
+.developer-user-table tr:last-child td { border-bottom: 0; }
+.developer-user-table td:first-child { min-width: 170px; max-width: 300px; }
+.developer-user-table td:first-child > strong, .developer-user-table td:first-child > span, .developer-user-table td:first-child > small { display: block; overflow-wrap: anywhere; }
+.developer-user-table td:first-child > strong { margin-bottom: 5px; color: var(--ink-900); }
+.developer-user-table td:first-child > small { margin-top: 5px; color: var(--ink-500); font-size: 11px; }
+.developer-user-table .developer-empty { padding: 32px 16px; text-align: center; }
+.developer-role-badge { display: inline-block; padding: 5px 9px; border: 1px solid color-mix(in srgb, var(--blue-600) 30%, var(--line-200)); border-radius: 7px; background: var(--blue-100); color: var(--blue-600); font-size: 12px; font-weight: 750; }
+.developer-role-actions { display: grid; min-width: 180px; max-width: 250px; gap: 8px; }
+.developer-role-actions > .developer-field { font-size: 12px; }
+.developer-role-actions .btn { width: 100%; min-height: 38px; white-space: normal; }
+.developer-current-account { color: var(--ink-500); font-size: 12px; }
+body.dark-mode .developer-role-badge { border-color: #34496d; background: #202d43; color: #9bbcff; }
+@media (max-width: 1000px) {
+  .developer-save-bar { align-items: stretch; flex-direction: column; }
+  .developer-school-picker { grid-template-columns: minmax(0, 1fr) auto; }
+  .developer-school-picker > label { grid-column: 1 / -1; }
+}
+@media (max-width: 760px) {
+  .developer-school-picker { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .developer-fieldset, .developer-user-panel { padding: 14px; }
+  .developer-user-toolbar { align-items: stretch; flex-direction: column; }
+  .developer-user-toolbar > label { width: 100%; }
+  .developer-save-bar { padding: 14px; }
+}
+@media (max-width: 540px) {
+  .developer-field-grid { grid-template-columns: minmax(0, 1fr); }
+  .developer-actions { align-items: stretch; flex-direction: column; }
+  .developer-actions .btn { width: 100%; }
+}

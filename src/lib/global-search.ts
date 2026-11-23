@@ -11,7 +11,7 @@
  *
  * Keyboard: Ctrl/Cmd + K opens, Esc closes, ArrowUp/Down + Enter to select.
  */
-import { canViewGradesProfile, isSchoolAdmin, isVisitorSession } from './app-config';
+import { canViewGradesProfile, isDeveloper, isSchoolAdmin, isVisitorSession } from './app-config';
 import { appPagePath, canonicalPagePath } from './page-paths';
 import { Icon } from './icons';
 import { canAccessPrintable } from './printable-access';
@@ -45,6 +45,7 @@ const MAX_CACHED_QUERIES = 50;
  * ========================================================================== */
 const ROLE_GATES = {
   admin: isSchoolAdmin,
+  developer: isDeveloper,
   grades: canViewGradesProfile,
   printableRecords: () => canAccessPrintable('enrollment'),
   printableCard: () => canAccessPrintable('student-card'),
@@ -222,6 +223,10 @@ const CURATED = [
   E('Settings', 'Account Settings', 'settings.html', '#openAccountSettings', 'settings', 'account name password'),
   E('Settings', 'Preferences', 'settings.html', 'a[href="/pages/preferences"]', 'settings', 'themes inspection options'),
   E('Settings', 'Admin Console', 'settings.html', '#adminConsoleOption', 'settings', 'manage users years backup', 'admin'),
+  E('Settings', 'Developer Console', 'settings.html', '#developerSettingsOption', 'settings', 'school registration developer roles', 'developer'),
+
+  E('Developer Console', 'School Information', 'developer-console.html', '#developerSchoolTab', 'settings', 'registration branding firebase school head contact integrations', 'developer'),
+  E('Developer Console', 'User Management', 'developer-console.html', '#developerUsersTab', 'users', 'elevate revoke developer role school users', 'developer'),
 
   /* ---- Preferences ------------------------------------------------------- */
   E('Preferences', 'Theme selector', 'preferences.html', '#themePreferenceSelect', 'settings', 'theme light dark dracula monokai beach nord forest clentindustries'),

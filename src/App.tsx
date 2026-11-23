@@ -104,6 +104,7 @@ const TrashPage = lazy(() => import('./pages/TrashPage'));
 const UtilitiesPage = lazy(() => import('./pages/UtilitiesPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const ManageUsersPage = lazy(() => import('./pages/ManageUsersPage'));
+const DeveloperConsolePage = lazy(() => import('./pages/DeveloperConsolePage'));
 const EduaiPage = lazy(() => import('./pages/EduaiPage'));
 const PreferencesPage = lazy(() => import('./pages/PreferencesPage'));
 const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage'));
@@ -392,6 +393,7 @@ export default function App() {
           <Route path="/pages/settings" element={<SettingsPage />} />
           <Route path="/pages/preferences" element={<PreferencesPage />} />
           <Route path="/pages/manage-users" element={<ManageUsersPage />} />
+          <Route path="/pages/developer-console" element={<DeveloperConsolePage />} />
           <Route path="/pages/eduai" element={<EduaiPage />} />
 
           <Route path="*" element={<Navigate to="/" replace />} />

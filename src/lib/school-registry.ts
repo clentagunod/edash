@@ -30,10 +30,11 @@ export interface SchoolInfo {
   districtLogoUrl?: string;
 }
 
-export interface RegisteredSchool {
+/** Registry record, including disabled schools managed by developers. */
+export interface SchoolRegistration {
   [field: string]: unknown;
   id: string;
-  enabled: true;
+  enabled: boolean;
   name: string;
   nickname: string;
   projectName?: string;
@@ -54,6 +55,11 @@ export interface RegisteredSchool {
   firebaseConfig: FirebaseWebConfig;
   auditLogApiUrl?: string;
   feedbackApiUrl?: string;
+}
+
+/** Public school selection and active sessions accept enabled registrations only. */
+export interface RegisteredSchool extends SchoolRegistration {
+  enabled: true;
 }
 
 const env = import.meta.env as Record<string, string | undefined>;

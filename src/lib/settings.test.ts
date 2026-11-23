@@ -80,7 +80,7 @@ describe('settings page', () => {
     mockIsDeveloper.mockReturnValue(false);
   });
 
-  it.each([false, true])('shows the disabled Developer settings option only to Developers (%s)', (developer) => {
+  it.each([false, true])('links to Developer Console only for Developers (%s)', (developer) => {
     document.body.innerHTML = settingsMarkup;
     mockIsSchoolAdmin.mockReturnValue(true);
     mockIsDeveloper.mockReturnValue(developer);
@@ -88,10 +88,11 @@ describe('settings page', () => {
     const option = document.getElementById('developerSettingsOption')!;
     expect(option.hidden).toBe(!developer);
     expect(option.previousElementSibling?.id).toBe('adminConsoleOption');
-    expect(option.textContent).toContain('In development');
-    expect(option.getAttribute('aria-disabled')).toBe('true');
-    expect(option.matches('a, button, [tabindex]')).toBe(false);
-    expect(option.querySelector('a, button')).toBeNull();
+    expect(option.textContent).toContain('Developer Console');
+    expect(option.getAttribute('aria-disabled')).toBeNull();
+    expect(option.matches('a')).toBe(true);
+    expect(option.getAttribute('href')).toBe('pages/developer-console.html');
+    expect(mockAppPageHref).toHaveBeenCalledWith('developer-console.html');
     cleanup();
   });
 

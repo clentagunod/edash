@@ -7,7 +7,7 @@ EduAI answers product questions from maintained documentation and interprets a s
 | Source | Purpose |
 | --- | --- |
 | `eduai-knowledge.json` | Workflow catalogue covering all registered pages, exact controls, prerequisites, scope, and limitations. |
-| `eduai-role-policies.json` | Always-supplied School Admin, Registrar, and Teacher guidance and baseline capabilities. |
+| `eduai-role-policies.json` | Always-supplied Developer, School Admin, Registrar, and Teacher guidance and baseline capabilities. |
 | `eduai-guide.mjs` | One role-filtered retrieval implementation used by the Worker and frontend verification wrapper. |
 | `eduai-context.cjs` | Aggregate chart data and an allowlisted snapshot of capabilities, teacher classes, and school toggles. |
 | `eduai-provider.cjs` | Provider-independent system instructions, explicit data limits, and role/configuration precedence. |
@@ -17,6 +17,7 @@ EduAI answers product questions from maintained documentation and interprets a s
 
 | Role | Product guidance and data scope |
 | --- | --- |
+| Developer | School Admin guidance and aggregate scope, plus Developer Console documentation for school registration editing and Developer role management. This does not provide private directory rows, server credentials, or the ability to execute console actions. |
 | School Admin | School-wide permitted aggregates and all administrator workflows, including configuration, account management, staged tenant restore, student import, and audit UI. This does not provide live private account/audit data. |
 | Registrar | Learner administration, enrollment, profiles/grades, movement, progression, reports, and permitted exports. No administrator execution instructions or Trash access. |
 | Teacher | Assigned classes for the configured current year, learner/profile/card/report/export help, assigned-record Trash, and conditional progression and student imports. No administrator execution instructions or other classes' private data. |
@@ -28,7 +29,7 @@ The snapshot includes only bounded class labels, capability booleans, allowed to
 
 ## Updating the catalogue
 
-Each entry has a stable `id`, a `title`, `keywords`, and complete `guidance`. Add `roles` for restricted procedures, `routes` for page coverage, and `overview: true` for broad navigation entries. Common workflow entries must not contain administrator-only execution steps. Keep instructions grounded in the actual UI, `firestore-api.ts`, and role checks. When adding a route, add its documentation metadata; the route-coverage test detects omissions.
+Each entry has a stable `id`, a `title`, `keywords`, and complete `guidance`. Add `roles` for restricted procedures, `routes` for page coverage, and `overview: true` for broad navigation entries. Developers inherit School Admin entries and can retrieve entries restricted to Developer; other roles cannot retrieve Developer-only entries. Common workflow entries must not contain administrator-only execution steps. Keep instructions grounded in the actual UI, `firestore-api.ts`, and role checks. When adding a route, add its documentation metadata; the route-coverage test detects omissions.
 
 Retrieval scores distinct title/keyword terms ahead of body text, normalizes common learner/import synonyms, and limits broad overview results. The current question takes precedence. Only short referential follow-ups use recent user questions; prior assistant text is not a retrieval authority. Selection is capped at eight whole entries and 14,000 characters; an entry is never cut halfway through an instruction. The role policy is supplied separately even when no guide entry matches. Unmatched questions should be acknowledged instead of answered with invented UI steps.
 
