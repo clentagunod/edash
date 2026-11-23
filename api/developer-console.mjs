@@ -84,8 +84,12 @@ export function validateDeveloperSchool(value, schoolId, allowedProjects) {
     }
     for (const field of INFO_FIELDS) {
       if (value.schoolInfo[field] === undefined) continue;
+      if (field === 'fbPage') {
+        if (typeof value.schoolInfo[field] !== 'string') throw failure(400, 'School Facebook page must be text.');
+        result.schoolInfo[field] = value.schoolInfo[field];
+        continue;
+      }
       result.schoolInfo[field] = field === 'email' ? email(value.schoolInfo[field], 'School email')
-        : field === 'fbPage' ? httpsUrl(value.schoolInfo[field], 'School Facebook page')
         : text(value.schoolInfo[field], `schoolInfo.${field}`, field.endsWith('LogoUrl') ? 2048 : field === 'schoolAddr' || field === 'address' ? 500 : 160);
       if (field.endsWith('LogoUrl') && result.schoolInfo[field]) {
         const normalized = normalizeAssetReference(result.schoolInfo[field]);
@@ -186,6 +190,7 @@ export function createDeveloperConsoleHandler({ environment = process.env, servi
       if (!isMap(payload) || !ACTIONS.has(payload.action) || typeof payload.sourceSchoolId !== 'string' || !SCHOOL_ID.test(payload.sourceSchoolId)) return fail(400, 'Invalid Developer Console request.');
       if (payload.action !== 'listSchools' && (typeof payload.schoolId !== 'string' || !SCHOOL_ID.test(payload.schoolId))) return fail(400, 'Choose a valid school.');
     } catch { return fail(400, 'Invalid Developer Console request.'); }
+    let databaseScope = 'central registry';
     try {
       const allowedProjects = new Set((environment.DEVELOPER_CONSOLE_TENANT_PROJECT_IDS || '').split(',').map((id) => id.trim()).filter(Boolean));
       if (!allowedProjects.size || [...allowedProjects].some((id) => !PROJECT_ID.test(id))) throw failure(503, 'Developer Console trusted tenant projects are not configured.');
@@ -208,14 +213,17 @@ export function createDeveloperConsoleHandler({ environment = process.env, servi
         }
         throw failure(401, 'Your sign-in has expired or is invalid, or belongs to a different school Firebase project. Sign out, select your school, and sign in again.');
       }
+      databaseScope = 'signed-in school';
       const profile = await sourceTenant.db.collection('users').doc(caller.uid).get();
       if (!profile.exists || profile.data().role !== 'Developer' || profile.data().status !== 'Active') throw failure(403, 'Only an active Developer account can use Developer Console.');
 
       if (payload.action === 'listSchools') {
+        databaseScope = 'central registry';
         const snapshot = await api.registryDb.collection('schools').get();
         const schools = snapshot.docs.map(schoolRecord).sort((left, right) => String(left.name || left.id).localeCompare(String(right.name || right.id)));
         return response.status(200).json({ ok: true, data: { schools } });
       }
+      databaseScope = 'central registry';
       const schoolRef = api.registryDb.collection('schools').doc(payload.schoolId);
       const school = await schoolRef.get();
       if (!school.exists) throw failure(404, 'This school is no longer registered.');
@@ -239,6 +247,7 @@ export function createDeveloperConsoleHandler({ environment = process.env, servi
       }
       const targetProject = trustedProject(school.data(), allowedProjects);
       const targetTenant = api.tenant(targetProject);
+      databaseScope = 'selected school';
       if (payload.action === 'listUsers') {
         const users = (await targetTenant.db.collection('users').get()).docs
           .filter((item) => STAFF_ROLES.has(item.data().role) || item.data().role === 'Developer')
@@ -275,6 +284,12 @@ export function createDeveloperConsoleHandler({ environment = process.env, servi
       return response.status(200).json({ ok: true, data: { user: userRecord(await targetRef.get()) } });
     } catch (error) {
       if (error?.publicStatus) return fail(error.publicStatus, error.message);
+      const code = String(error?.code ?? 'unknown');
+      const safeCode = /^[a-zA-Z0-9/_-]{1,80}$/.test(code) ? code : 'unknown';
+      console.error('Developer Console request failed', { action: payload.action, databaseScope, code: safeCode });
+      if (['7', 'permission-denied', 'PERMISSION_DENIED', 'firestore/permission-denied'].includes(safeCode)) {
+        return fail(503, `The server service account cannot access Firestore in the ${databaseScope} project. Grant it Cloud Datastore User (roles/datastore.user) access in that project, then retry.`);
+      }
       // Never echo Firebase errors, project credentials, tokens, or private profile data.
       return fail(503, 'Developer Console could not complete this request. Check the server configuration and try again.');
     }

@@ -164,7 +164,7 @@ const fieldSections: { title: string; description: string; fields: FieldDefiniti
     { path: 'schoolInfo.region', label: 'Region' }, { path: 'schoolInfo.divisionOffice', label: 'Division office' },
     { path: 'schoolInfo.district', label: 'District' }, { path: 'schoolInfo.schoolAddr', label: 'School address' },
     { path: 'schoolInfo.zipCode', label: 'ZIP code' }, { path: 'schoolInfo.contactNumber', label: 'Contact number', type: 'tel' },
-    { path: 'schoolInfo.email', label: 'School email', type: 'email' }, { path: 'schoolInfo.fbPage', label: 'Facebook page', type: 'url' },
+    { path: 'schoolInfo.email', label: 'School email', type: 'email' }, { path: 'schoolInfo.fbPage', label: 'Facebook page' },
   ] },
   { title: 'School head', description: 'School leadership and contact details.', fields: [
     { path: 'schoolHead.name', label: 'Full name' }, { path: 'schoolHead.position', label: 'Position' },
@@ -242,7 +242,7 @@ function SchoolInformationEditor({ school, onDirty, onBusy, onSaved }: {
       <legend>{section.title}</legend><p className="developer-section-description">{section.description}</p>
       <div className="developer-field-grid">{section.fields.map(field => <label className="developer-field" key={field.path}>
         <span>{field.label}{field.required && <span aria-hidden="true"> *</span>}</span>
-        <input name={field.path} type={field.type || 'text'} value={readField(draft, field.path)} required={field.required} pattern={field.pattern || (field.type === 'url' ? 'https://.*' : undefined)} maxLength={field.type === 'url' || field.path.endsWith('Url') ? 2048 : 500} onChange={event => updateField(field.path, event.target.value)} autoComplete="off" spellCheck={false} />
+        <input name={field.path} type={field.type || 'text'} value={readField(draft, field.path)} required={field.required} pattern={field.pattern || (field.type === 'url' ? 'https://.*' : undefined)} maxLength={field.path === 'schoolInfo.fbPage' ? undefined : field.type === 'url' || field.path.endsWith('Url') ? 2048 : 500} onChange={event => updateField(field.path, event.target.value)} autoComplete="off" spellCheck={false} />
         {field.hint && <small>{field.hint}</small>}
       </label>)}</div>
     </fieldset>)}
