@@ -41,6 +41,7 @@ export default function AttendanceImportPanel({ authorized, initialYear, onBusyC
   const [review, setReview] = useState<Review | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [overwrite, setOverwrite] = useState(false);
+  const [skipMissing, setSkipMissing] = useState(false);
   const reader = useRef<Sf2Reader | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const mounted = useRef(false);
@@ -51,8 +52,11 @@ export default function AttendanceImportPanel({ authorized, initialYear, onBusyC
   const busy = ['reading', 'scanning', 'saving'].includes(phase);
   const target = sections.find(value => JSON.stringify([value.gradeLevel, value.section]) === placement);
   const replacements = review?.entries.filter(entry => replacesAttendance(entry, review.month)).length || 0;
+  const missingFileCount = review?.unmatchedFile.length || 0;
+  const missingMasterlistCount = review?.unmatchedMasterlist.length || 0;
+  const hasMissingLearners = missingFileCount + missingMasterlistCount > 0;
   const canSave = authorized && phase === 'review' && !!target && !setupBusy && !setupError && !!review?.entries.length
-    && !review.errors.length && confirmed && (!replacements || overwrite);
+    && !review.errors.length && confirmed && (!replacements || overwrite) && (!hasMissingLearners || skipMissing);
 
   useEffect(() => {
     mounted.current = true;
@@ -66,6 +70,7 @@ export default function AttendanceImportPanel({ authorized, initialYear, onBusyC
     if (!authorized) {
       operation.current++; reader.current?.dispose(); reader.current = null;
       setReview(null); setSheets([]); setFilename(''); setSections([]); setYear(''); setPlacement('');
+      setConfirmed(false); setOverwrite(false); setSkipMissing(false);
       setPhase(value => value === 'saving' ? value : 'idle');
       return;
     }
@@ -103,7 +108,7 @@ export default function AttendanceImportPanel({ authorized, initialYear, onBusyC
   }, [phase]);
 
   function invalidate() {
-    operation.current++; setReview(null); setConfirmed(false); setOverwrite(false);
+    operation.current++; setReview(null); setConfirmed(false); setOverwrite(false); setSkipMissing(false);
     setPhase(sheets.length ? 'ready' : 'idle');
     setStatus('Options changed. Validate the worksheet again before saving.');
   }
@@ -111,7 +116,7 @@ export default function AttendanceImportPanel({ authorized, initialYear, onBusyC
     if (!access.current || busy) return;
     const request = ++operation.current;
     reader.current?.dispose(); reader.current = null;
-    setReview(null); setSheets([]); setSheet(0); setConfirmed(false); setOverwrite(false);
+    setReview(null); setSheets([]); setSheet(0); setConfirmed(false); setOverwrite(false); setSkipMissing(false);
     setFilename(file.name); setPhase('reading'); setStatus('Reading SF2 worksheets…');
     try {
       if (!/\.(xlsx|xls|xlsb)$/i.test(file.name)) throw new Error('Choose an Excel SF2 workbook (.xlsx, .xls, or .xlsb).');
@@ -128,7 +133,7 @@ export default function AttendanceImportPanel({ authorized, initialYear, onBusyC
   async function validate() {
     if (!access.current || !target || !reader.current || busy || setupBusy || setupError) return;
     const request = ++operation.current;
-    setPhase('scanning'); setReview(null); setConfirmed(false); setOverwrite(false);
+    setPhase('scanning'); setReview(null); setConfirmed(false); setOverwrite(false); setSkipMissing(false);
     setStatus('Checking SF2 format, month, attendance totals, and section learner matches…');
     try {
       // Registry IDs identify workspaces; SF2 uses the official DepEd school ID.
@@ -144,7 +149,9 @@ export default function AttendanceImportPanel({ authorized, initialYear, onBusyC
       if (report.month && !cardMonths.some(value => canonicalAttendanceMonth(value) === report.month)) warnings.push(`${report.month} is not displayed in the current Learner Card attendance layout. An administrator can add it in Card Preferences; the imported record will be retained.`);
       const errors = [...new Set([...report.errors, ...result.errors])];
       setReview({ ...result, month: report.month, errors, warnings }); setPhase('review');
-      setStatus(errors.length ? `Resolve ${errors.length} validation ${errors.length === 1 ? 'error' : 'errors'} before importing.` : `${result.entries.length} learners matched. Review their ${report.month} attendance below.`);
+      setStatus(errors.length ? `Resolve ${errors.length} validation ${errors.length === 1 ? 'error' : 'errors'} before importing.`
+        : !result.entries.length ? 'No learners matched the selected section. Check the worksheet, section, and learner names before importing.'
+        : `${result.entries.length} ${result.entries.length === 1 ? 'learner' : 'learners'} matched. Review their ${report.month} attendance and any missing-learner warnings below.`);
       window.setTimeout(() => { if (mounted.current && operation.current === request) reviewHeading.current?.focus(); }, 0);
     } catch (error) {
       if (mounted.current && access.current && operation.current === request) { setPhase('error'); setStatus((error as Error).message); }
@@ -159,10 +166,10 @@ export default function AttendanceImportPanel({ authorized, initialYear, onBusyC
       if (!mounted.current) return;
       onComplete();
       if (!access.current || operation.current !== request) return;
-      setPhase('done'); setStatus(`Attendance imported for ${review.month}: ${result.updated} updated, ${result.unchanged} already up to date.`);
+      setPhase('done'); setStatus(`Attendance imported for ${review.month}: ${result.updated} updated, ${result.unchanged} already up to date.${hasMissingLearners ? ` Excel rows skipped: ${missingFileCount}; website learners left unchanged: ${missingMasterlistCount}.` : ''}`);
     } catch (error) {
       if (!mounted.current || !access.current || operation.current !== request) return;
-      setReview(null); setConfirmed(false); setOverwrite(false); setPhase('error');
+      setReview(null); setConfirmed(false); setOverwrite(false); setSkipMissing(false); setPhase('error');
       setStatus(`${(error as Error).message} Validate again before retrying.`);
     } finally {
       if (mounted.current && (!access.current || operation.current !== request)) setPhase(value => value === 'saving' ? 'idle' : value);
@@ -183,7 +190,7 @@ export default function AttendanceImportPanel({ authorized, initialYear, onBusyC
       </fieldset>
       <p className="student-import-hint">Autodetect reads the “Report for the Month of” header. Select a month explicitly to override it; any difference will appear in the review.</p>
       <div className="student-import-file-row">
-        <div className="student-import-file-copy"><strong>{filename || 'Choose your SF2 workbook'}</strong><span>Names and monthly summary columns must follow the School Form 2 format.</span></div>
+        <div className="student-import-file-copy"><strong>{filename || 'Choose your SF2 workbook'}</strong><span>Use an SF2 report with Present and Absent totals. Name columns may be labeled Learner’s Name, Name, Student Name, Full Name, or Pupil Name.</span></div>
         <input ref={fileInput} hidden type="file" accept=".xlsx,.xls,.xlsb" aria-label="SF2 Excel workbook" disabled={busy || setupBusy || !!setupError} onChange={event => { const file = event.target.files?.[0]; if (file) void readFile(file); event.target.value = ''; }} />
         <button className="btn btn-secondary" type="button" disabled={busy || setupBusy || !!setupError} onClick={() => fileInput.current?.click()}>{filename ? 'Change file' : 'Choose file'}</button>
       </div>
@@ -198,14 +205,16 @@ export default function AttendanceImportPanel({ authorized, initialYear, onBusyC
       <div className="student-import-summary attendance-import-summary"><span><strong>{review.entries.length}</strong>Matched learners</span><span data-state={review.errors.length ? 'error' : undefined}><strong>{review.errors.length}</strong>Errors</span><span data-state={review.warnings.length ? 'warning' : undefined}><strong>{review.warnings.length}</strong>Warnings</span><span><strong>{replacements}</strong>Existing records to replace</span></div>
       {!!review.errors.length && <details open className="student-import-errors"><summary>Errors to resolve</summary><ul>{review.errors.slice(0, 100).map((error, index) => <li key={index}>{error}</li>)}</ul>{review.errors.length > 100 && <p>Showing the first 100 errors. Correct the file and validate again.</p>}</details>}
       {!!review.warnings.length && <details open><summary>Warnings to review</summary><ul>{review.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul></details>}
-      {!!review.unmatchedMasterlist.length && <details><summary>Learners missing from this worksheet ({review.unmatchedMasterlist.length})</summary><ul>{review.unmatchedMasterlist.map((name, index) => <li key={index}>{name}</li>)}</ul></details>}
+      {!!missingFileCount && <details open><summary>Excel learners missing from the website masterlist ({missingFileCount})</summary><p>These learners were not found in the selected section. Their Excel rows will be skipped.</p><ul>{review.unmatchedFile.map((row, index) => <li key={index}>Row {row.rowNumber}: {row.sourceName}{row.learnerId ? ` · LRN ${row.learnerId}` : ''}</li>)}</ul></details>}
+      {!!missingMasterlistCount && <details open><summary>Website learners missing from the Excel file ({missingMasterlistCount})</summary><p>These learners are in the selected section but have no matching Excel row. Their attendance will remain unchanged.</p><ul>{review.unmatchedMasterlist.map((name, index) => <li key={index}>{name}</li>)}</ul></details>}
       {!!review.entries.length && <div className="student-import-table-wrap" tabIndex={0} role="region" aria-label="Attendance match preview"><table><thead><tr><th>SF2 row</th><th>SF2 name</th><th>Matched learner</th><th>Learner ID</th><th>Present</th><th>Absent</th><th>Total Classes</th><th>Current Present / Absent / Total</th></tr></thead><tbody>{review.entries.map(entry => <tr key={entry.learnerId}><td>{entry.rowNumber}</td><td>{entry.sourceName}</td><td>{entry.name}</td><td>{entry.learnerId}</td><td>{entry.daysPresent}</td><td>{entry.daysAbsent}</td><td>{entry.classDays}</td><td>{previousMonth(entry, review.month).map(value => value || '—').join(' / ')}</td></tr>)}</tbody></table></div>}
-      <p className="student-import-hint">Learners missing from this worksheet keep their current attendance. Other months and learner details are preserved.</p>
+      <p className="student-import-hint">Only matched learners are updated. Missing learners may be skipped after confirmation. Other months and learner details are preserved.</p>
     </section>}
     {review && phase !== 'done' && <section className="student-import-stage" aria-labelledby="attendanceConfirmTitle">
       <div className="student-import-stage-heading"><h3 id="attendanceConfirmTitle">3. Confirm import</h3></div>
-      <fieldset className="attendance-import-confirm" disabled={busy || !!review.errors.length}>
+      <fieldset className="attendance-import-confirm" disabled={busy || !!review.errors.length || !review.entries.length}>
         <legend className="visually-hidden">Confirm attendance changes</legend>
+        {hasMissingLearners && <label><input type="checkbox" checked={skipMissing} onChange={event => setSkipMissing(event.target.checked)} />Skip missing learners and import only the {review.entries.length} matched {review.entries.length === 1 ? 'learner' : 'learners'}. Excel rows to skip: {missingFileCount}; website learners to leave unchanged: {missingMasterlistCount}.</label>}
         {!!replacements && <label><input type="checkbox" checked={overwrite} onChange={event => setOverwrite(event.target.checked)} />Replace the {replacements} existing monthly attendance {replacements === 1 ? 'record' : 'records'} shown in this review.</label>}
         <label><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />I reviewed the learner matches, month, attendance totals, and warnings.</label>
       </fieldset>

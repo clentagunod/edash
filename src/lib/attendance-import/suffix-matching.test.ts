@@ -19,6 +19,14 @@ function matched(sourceName: string, learner = junior) {
   expect(review.entries.map(entry => entry.learnerId)).toEqual([learner.learnerId]);
 }
 
+function unmatched(sourceName: string, learner = junior) {
+  const review = matchSf2Rows(report(sourceName), [learner]);
+  expect(review.errors).toEqual([]);
+  expect(review.entries).toEqual([]);
+  expect(review.unmatchedFile).toEqual([expect.objectContaining({ sourceName, rowNumber: 13 })]);
+  expect(review.warnings.length).toBeGreaterThan(0);
+}
+
 describe('SF2 suffix matching', () => {
   it.each([
     'SANTOS JR., BEN REYES',
@@ -75,20 +83,29 @@ describe('SF2 suffix matching', () => {
     const review = matchSf2Rows(report('SANTOS, BEN REYES', 'SANTOS, BEN REYES JR.'), [father, junior]);
     expect(review.errors).toEqual([]);
     expect(review.entries.map(entry => entry.learnerId)).toEqual([father.learnerId, junior.learnerId]);
-    expect(matchSf2Rows(report('SANTOS, BEN REYES'), [junior]).errors.join(' ')).toContain('no matching learner');
+    unmatched('SANTOS, BEN REYES');
   });
 
-  it('rejects a conflicting stored suffix and a different worksheet suffix', () => {
+  it('leaves conflicting stored suffixes and different worksheet suffixes unmatched', () => {
     const conflict = { ...junior, firstName: 'Ben Sr.' };
-    expect(matchSf2Rows(report('SANTOS, BEN REYES JR.'), [conflict]).errors.join(' ')).toContain('no matching learner');
-    expect(matchSf2Rows(report('SANTOS, BEN REYES SR.'), [junior]).errors.join(' ')).toContain('no matching learner');
+    unmatched('SANTOS, BEN REYES JR.', conflict);
+    unmatched('SANTOS, BEN REYES SR.');
   });
 
-  it('continues blocking ambiguous identities, repeated rows and spelling differences', () => {
+  it('continues blocking ambiguous identities and repeated rows while skipping spelling differences', () => {
     const duplicate = { ...junior, learnerId: '000000000002', suffix: 'Junior' };
     expect(matchSf2Rows(report('SANTOS, BEN REYES JR.'), [junior, duplicate]).errors.join(' ')).toContain('ambiguous match');
     expect(matchSf2Rows(report('SANTOS JR., BEN REYES', 'SANTOS, BEN JR. REYES'), [junior]).errors.join(' ')).toContain('occurs more than once');
-    expect(matchSf2Rows(report('SANTOS, BENN REYES JR.'), [junior]).errors.join(' ')).toContain('no matching learner');
+    unmatched('SANTOS, BENN REYES JR.');
+  });
+
+  it('imports only the exact identity when unmatched suffixes and spelling differences share a report', () => {
+    const review = matchSf2Rows(report('SANTOS, BEN REYES JR.', 'SANTOS, BEN REYES SR.', 'SANTOS, BENN REYES JR.'), [junior]);
+    expect(review.errors).toEqual([]);
+    expect(review.entries.map(entry => entry.learnerId)).toEqual([junior.learnerId]);
+    expect(review.unmatchedFile.map(row => row.sourceName)).toEqual(['SANTOS, BEN REYES SR.', 'SANTOS, BENN REYES JR.']);
+    expect(review.unmatchedMasterlist).toEqual([]);
+    expect(review.warnings.length).toBeGreaterThan(0);
   });
 
   it('retains Junior when it is the complete given name rather than a suffix', () => {
@@ -97,7 +114,7 @@ describe('SF2 suffix matching', () => {
 
   it('preserves a fully spelled source middle name instead of reducing it to an initial', () => {
     const other = { ...junior, middleName: 'Raul' };
-    expect(matchSf2Rows(report('SANTOS, BEN, REYES, JR.'), [other]).errors.join(' ')).toContain('no matching learner');
+    unmatched('SANTOS, BEN, REYES, JR.', other);
     matched('SANTOS, BEN, REYES, JR.');
     matched('SANTOS, BEN, R., JR.', other);
   });

@@ -34,7 +34,8 @@ export interface AttendanceImportEntry extends Sf2Row {
   expectedIdentity?: Record<string, unknown>;
 }
 export interface Sf2Review {
-  entries: AttendanceImportEntry[]; errors: string[]; warnings: string[]; unmatchedMasterlist: string[];
+  entries: AttendanceImportEntry[]; errors: string[]; warnings: string[];
+  unmatchedFile: Sf2Row[]; unmatchedMasterlist: string[];
 }
 export interface Sf2ScanOptions {
   month: string; schoolYear: string; gradeLevel: string; section: string; schoolId?: string;
@@ -102,7 +103,12 @@ function metadata(rows: unknown[][], matches: (label: string) => boolean, accept
 
 const absentHeader = (value: unknown) => /^(?:absent|absences|daysabsent|totalabsent|totalabsences|noofabsences|numberofabsences|noofdaysabsent|numberofdaysabsent)$/.test(key(value));
 const presentHeader = (value: unknown) => /^(?:present|dayspresent|totalpresent|noofdayspresent|numberofdayspresent)$/.test(key(value));
-const nameHeader = (value: unknown) => /^(?:learners?name|nameoflearners?|students?name|nameofstudents?|fullname)/.test(key(value));
+function nameHeader(value: unknown): boolean {
+  // Ignore optional ordering hints, such as "(Last Name, First Name, Middle Name)".
+  // Match whole labels so school, adviser and parent names are never learner columns.
+  const label = key(text(value).replace(/\(\s*s\s*\)/gi, 's').split(/[:([]/, 1)[0]);
+  return /^(?:(?:full)?names?|(?:learners?|students?|pupils?)(?:full)?names?|(?:full)?names?of(?:the)?(?:learners?|students?|pupils?))$/.test(label);
+}
 const lrnHeader = (value: unknown) => /^(?:lrn|learnerid|learnerreferencenumber)$/.test(key(value));
 const summaryLabel = (value: unknown) => /^(?:(?:male|female)(?:total.*)?|combinedtotal.*|totalperday|totallearners|totalnooflearners)$/.test(key(value));
 const footerLabel = (value: unknown) => /^(?:combinedtotal|guidelines|summary|preparedby|certifiedcorrect|submittedby)/.test(key(value));
@@ -122,9 +128,13 @@ export function scanSf2Sheet(sheet: Sf2Sheet, options: Sf2ScanOptions): Sf2Repor
   if (!header) { report.errors.push('The SF2 ABSENT and PRESENT total columns could not be found.'); return report; }
   if (candidates.length > 1) report.errors.push('Multiple ABSENT/PRESENT header pairs were found. Keep one SF2 report per worksheet.');
   const upper = rows.slice(0, header.index + 1);
-  const nameLabels = upper.flatMap((row, r) => row.flatMap((value, c) => nameHeader(value) ? [{ r, c }] : []));
+  const nameLabels = upper.flatMap((row, r) => row.flatMap((value, c) => nameHeader(value) && c < Math.min(header.absent, header.present) ? [{ r, c }] : []));
   const name = nameLabels[nameLabels.length - 1];
-  if (!name || name.c >= Math.min(header.absent, header.present)) { report.errors.push('The SF2 learner name column could not be found.'); return report; }
+  if (!name) { report.errors.push('The SF2 learner name column could not be found. Use Name, Learner\'s Name, Student Name, Pupil Name, or Full Name.'); return report; }
+  // The closest header row takes precedence over labels in the report metadata.
+  if (nameLabels.some(label => label.r === name.r && label.c !== name.c)) {
+    report.errors.push('Multiple learner name columns were found. Keep one full-name column in the SF2 table.'); return report;
+  }
   const monthLabels = metadata(upper, label => /^reportforthemonth(?:of)?/.test(label), value => Boolean(monthValue(value)));
   const detectedMonths = [...new Set(monthLabels.map(monthValue).filter(Boolean))];
   if (detectedMonths.length > 1) report.errors.push('The report contains conflicting month labels. Correct the workbook before importing.');
@@ -152,8 +162,13 @@ export function scanSf2Sheet(sheet: Sf2Sheet, options: Sf2ScanOptions): Sf2Repor
     const ids = metadata(upper, label => label === 'schoolid', value => /^\d{6}$/.test(text(value)));
     if (ids.some(value => text(value) !== options.schoolId)) report.errors.push('The workbook School ID does not match the current school.');
   }
-  const dateLabel = upper[name.r].findIndex(value => /(?:1st\s*row\s*for\s*date|2nd\s*row\s*for\s*day)/i.test(text(value)));
-  const nameEnd = dateLabel > name.c ? dateLabel : Math.min(name.c + 6, header.absent, header.present);
+  // SF2 templates often merge the name header across several columns, with the
+  // names starting one cell to its right. Stop at the next occupied header cell
+  // so compact tables never include LRN, gender, or daily attendance marks.
+  const adjacentHeaders = upper.slice(name.r).flatMap(row => row.flatMap((value, c) => c > name.c && text(value) ? [c] : []));
+  const nextHeader = Math.min(...adjacentHeaders);
+  const nameEnd = nextHeader < Math.min(header.absent, header.present)
+    ? nextHeader : Math.min(name.c + 6, header.absent, header.present);
   const lrnColumn = upper.flatMap(row => row.flatMap((value, c) => lrnHeader(value) ? [c] : []))[0];
   const schoolDays = metadata(upper, label => /^(?:noofschooldays|numberofschooldays)$/.test(label), value => isAttendanceCount(text(value)) && Number(value) <= 31).map(value => text(value))[0];
   const sourceNames = new Set<string>();
@@ -164,19 +179,28 @@ export function scanSf2Sheet(sheet: Sf2Sheet, options: Sf2ScanOptions): Sf2Repor
     if (names.some(summaryLabel)) continue;
     const sourceName = text(names[0]);
     const countValues = [row[header.present], row[header.absent]].map(text);
-    if (!sourceName && !countValues.some(Boolean)) continue; // Empty numbered template row.
     const rowNumber = r + 1;
-    const rowErrors = (sheet.errors || []).filter(issue => issue.row === rowNumber && (issue.column === header.present || issue.column === header.absent || (issue.column >= name.c && issue.column < nameEnd)));
+    const rowErrors = (sheet.errors || []).filter(issue => issue.row === rowNumber && (issue.column === header.present || issue.column === header.absent || issue.column === lrnColumn || (issue.column >= name.c && issue.column < nameEnd)));
+    if (!sourceName && !countValues.some(Boolean) && !rowErrors.length) continue; // Empty numbered template row.
     report.errors.push(...rowErrors.map(issue => `Row ${rowNumber}: ${issue.message}`));
-    if (!sourceName) { report.errors.push(`Row ${rowNumber}: attendance totals have no learner name.`); continue; }
+    if (!sourceName) {
+      if (!rowErrors.some(issue => issue.column >= name.c && issue.column < nameEnd)) report.errors.push(`Row ${rowNumber}: attendance totals have no learner name.`);
+      continue;
+    }
     if (names.length > 1) { report.errors.push(`Row ${rowNumber}: multiple learner names occupy the name columns. Correct this row.`); continue; }
     if (sourceName.length > 250) { report.errors.push(`Row ${rowNumber}: learner name exceeds 250 characters.`); continue; }
     const sourceKey = normalizedName(sourceName);
     if (sourceNames.has(sourceKey)) report.errors.push(`Row ${rowNumber}: duplicate learner name "${sourceName}" in the SF2 file.`);
     sourceNames.add(sourceKey);
     if (!countValues.every(value => value !== '' && isAttendanceCount(value))) {
-      report.errors.push(`Row ${rowNumber} (${sourceName}): Present and Absent must both contain non-negative saved numbers. Recalculate and save formula cells first.`); continue;
+      countValues.forEach((value, index) => {
+        if (isAttendanceCount(value) || rowErrors.some(issue => issue.column === [header.present, header.absent][index])) return;
+        const field = ['Present', 'Absent'][index];
+        report.errors.push(`Row ${rowNumber} (${sourceName}): ${field} ${value === '' ? 'is blank. Enter a number of days (0 or greater)' : 'must be a non-negative number of days'}.`);
+      });
+      continue;
     }
+    if (rowErrors.length) continue;
     const [daysPresent, daysAbsent] = countValues;
     const classDays = attendanceTotal(countValues);
     if (Number(classDays) > 31) { report.errors.push(`Row ${rowNumber} (${sourceName}): Present + Absent exceeds 31 days.`); continue; }
@@ -249,7 +273,7 @@ function nameAliases(learner: AttendanceTarget, includeMiddleInitials = true): S
 
 /** Exact normalized aliases only. Ambiguous identities never become automatic matches. */
 export function matchSf2Rows(report: Sf2Report, learners: AttendanceTarget[]): Sf2Review {
-  const review: Sf2Review = { entries: [], errors: [...report.errors], warnings: [...report.warnings], unmatchedMasterlist: [] };
+  const review: Sf2Review = { entries: [], errors: [...report.errors], warnings: [...report.warnings], unmatchedFile: [], unmatchedMasterlist: [] };
   const aliases = new Map<string, AttendanceTarget[]>();
   const ids = new Map<string, AttendanceTarget[]>();
   for (const learner of learners) {
@@ -257,24 +281,42 @@ export function matchSf2Rows(report: Sf2Report, learners: AttendanceTarget[]): S
     for (const alias of nameAliases(learner)) aliases.set(alias, [...(aliases.get(alias) || []), learner]);
   }
   const matched = new Set<string>();
+  const represented = new Set<string>();
   for (const row of report.rows) {
     // A spelled-out source middle name must not match a different middle name
     // merely because they share an initial. Only masterlist aliases abbreviate.
     const sourceAliases = nameAliases({ learnerId: '', name: row.sourceName, gradeLevel: '', section: '' }, false);
     const byName = [...new Set([...sourceAliases].flatMap(alias => aliases.get(alias) || []))];
     const candidates = row.learnerId ? ids.get(row.learnerId) || [] : byName;
-    if (candidates.length !== 1) {
-      review.errors.push(`Row ${row.rowNumber} (${row.sourceName}): ${candidates.length ? 'ambiguous match; multiple learners have this identity' : 'no matching learner in the selected section'}. Correct the file or masterlist before importing.`); continue;
+    // A row with a conflicting identity is present in Excel and needs correction;
+    // do not also describe those website learners as missing from the file.
+    for (const learner of candidates) represented.add(learner.learnerId);
+    if (!candidates.length) {
+      if (row.learnerId && byName.length) {
+        for (const learner of byName) represented.add(learner.learnerId);
+        review.errors.push(`Row ${row.rowNumber} (${row.sourceName}): the name matches the website masterlist, but LRN ${row.learnerId} does not. Correct the LRN.`);
+      } else {
+        review.unmatchedFile.push(row);
+      }
+      continue;
+    }
+    if (candidates.length > 1) {
+      review.errors.push(`Row ${row.rowNumber} (${row.sourceName}): ambiguous match; multiple website masterlist learners match ${row.learnerId ? `LRN ${row.learnerId}` : 'this name'}. Correct the ${row.learnerId ? 'duplicate LRN' : 'name or add an LRN'}.`); continue;
     }
     const learner = candidates[0];
-    if (row.learnerId && !byName.includes(learner)) { review.errors.push(`Row ${row.rowNumber}: LRN matches ${learner.learnerId}, but its learner name does not match the masterlist.`); continue; }
+    if (row.learnerId && !byName.includes(learner)) {
+      for (const namedLearner of byName) represented.add(namedLearner.learnerId);
+      review.errors.push(`Row ${row.rowNumber} (${row.sourceName}): LRN ${learner.learnerId} exists in the website masterlist, but the name does not match. Correct the name or LRN.`); continue;
+    }
     if (matched.has(learner.learnerId)) { review.errors.push(`Row ${row.rowNumber}: learner ${learner.learnerId} occurs more than once in the SF2 file.`); continue; }
     matched.add(learner.learnerId);
     review.entries.push({ ...row, learnerId: learner.learnerId, name: formatProfileLearnerName(learner, learner.learnerId), expectedAttendance: learner.attendance,
       ...(learner.expectedIdentity ? { expectedIdentity: { ...learner.expectedIdentity } } : {}) });
   }
-  review.unmatchedMasterlist = learners.filter(learner => !matched.has(learner.learnerId)).map(learner => formatProfileLearnerName(learner, learner.learnerId));
-  if (review.unmatchedMasterlist.length) review.warnings.push(`${review.unmatchedMasterlist.length} masterlist learner(s) are missing from this SF2 report. Their attendance will remain unchanged.`);
-  if (!review.entries.length && !review.errors.length) review.errors.push('No learners matched the selected section.');
+  // Invalid worksheet rows may be omitted by the scanner. Wait for a complete
+  // scan before claiming that a website learner is absent from the Excel file.
+  if (!report.errors.length) review.unmatchedMasterlist = learners.filter(learner => !represented.has(learner.learnerId)).map(learner => formatProfileLearnerName(learner, learner.learnerId));
+  if (review.unmatchedFile.length) review.warnings.push(`${review.unmatchedFile.length} Excel learner(s) have no matching learner in the website masterlist for the selected section. These rows will be skipped.`);
+  if (review.unmatchedMasterlist.length) review.warnings.push(`${review.unmatchedMasterlist.length} website masterlist learner(s) are missing from this Excel file. Their attendance will remain unchanged.`);
   return review;
 }

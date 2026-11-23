@@ -14,6 +14,7 @@ vi.mock('../lib/attendance-import/store', () => ({ attendanceImportSections: (_y
 import AttendanceImportPanel from './AttendanceImportPanel';
 
 const entry = { learnerId: '123456789012', name: 'Cruz, Ana M.', sourceName: 'CRUZ, ANA M.', rowNumber: 13, daysPresent: '21.5', daysAbsent: '0.5', classDays: '22', expectedAttendance: {}, expectedIdentity: { firstName: 'Ana', lastName: 'Cruz', gradeLevel: 'Grade 2', section: 'MELON' } };
+const missingRow = { rowNumber: 14, sourceName: 'SANTOS, BEN', learnerId: '000000000002', daysPresent: '22', daysAbsent: '0', classDays: '22' };
 const targetValue = JSON.stringify(['Grade 2', 'MELON']);
 describe('SF2 attendance review workflow', () => {
   let root: Root;
@@ -23,7 +24,7 @@ describe('SF2 attendance review workflow', () => {
     vi.clearAllMocks();
     mocks.parse.mockResolvedValue({ sheets: ['JULY', 'AUGUST'] });
     mocks.scan.mockResolvedValue({ month: 'Jul', rows: [], errors: [], warnings: [] });
-    mocks.match.mockReturnValue({ entries: [{ ...entry }], errors: [], warnings: [], unmatchedMasterlist: [] });
+    mocks.match.mockReturnValue({ entries: [{ ...entry }], errors: [], warnings: [], unmatchedMasterlist: [], unmatchedFile: [] });
     mocks.load.mockResolvedValue([{ ...entry, gradeLevel: 'Grade 2', section: 'MELON' }]);
     mocks.save.mockResolvedValue({ updated: 1, unchanged: 0 });
     mocks.years.mockResolvedValue([{ schoolYear: '2026-2027', isCurrent: true }]);
@@ -51,6 +52,10 @@ describe('SF2 attendance review workflow', () => {
     const checkbox = [...host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].find(value => value.parentElement?.textContent?.includes('I reviewed'))!;
     await act(async () => checkbox.click());
   }
+  const skipMissingControl = () => [...host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].find(value => value.parentElement?.textContent?.includes('Skip missing learners'))!;
+  async function skipMissing() {
+    await act(async () => skipMissingControl().click());
+  }
 
   it('requires a section and explicit review confirmation before saving the detected month', async () => {
     await file();
@@ -70,7 +75,7 @@ describe('SF2 attendance review workflow', () => {
   });
 
   it('requires separate consent before overwriting an existing monthly record', async () => {
-    mocks.match.mockReturnValue({ entries: [{ ...entry, expectedAttendance: { daysPresent: { July: '20' }, daysAbsent: { July: '2' }, classDays: { July: '22' } } }], errors: [], warnings: [], unmatchedMasterlist: [] });
+    mocks.match.mockReturnValue({ entries: [{ ...entry, expectedAttendance: { daysPresent: { July: '20' }, daysAbsent: { July: '2' }, classDays: { July: '22' } } }], errors: [], warnings: [], unmatchedMasterlist: [], unmatchedFile: [] });
     await review(); await confirm();
     expect(host.querySelector('tbody')?.textContent).toContain('20 / 2 / 22');
     expect(button('Import attendance').disabled).toBe(true);
@@ -81,9 +86,9 @@ describe('SF2 attendance review workflow', () => {
   });
 
   it('blocks invalid learner matches and clears reviewed data after a month change', async () => {
-    mocks.match.mockReturnValue({ entries: [{ ...entry }], errors: ['Row 14: no learner matches this name.'], warnings: [], unmatchedMasterlist: [] });
+    mocks.match.mockReturnValue({ entries: [{ ...entry }], errors: ['Row 14: ambiguous match; multiple learners have this identity.'], warnings: [], unmatchedMasterlist: [], unmatchedFile: [] });
     await review();
-    expect(host.textContent).toContain('Row 14: no learner matches this name.');
+    expect(host.textContent).toContain('Row 14: ambiguous match; multiple learners have this identity.');
     expect(button('Import attendance').disabled).toBe(true);
     expect(host.querySelector<HTMLInputElement>('input[type="checkbox"]')?.matches(':disabled')).toBe(true);
     await select('Attendance month', 'Aug');
@@ -95,11 +100,71 @@ describe('SF2 attendance review workflow', () => {
 
   it('shows manual-month and missing-masterlist warnings for explicit review', async () => {
     mocks.scan.mockResolvedValue({ month: 'Aug', rows: [], errors: [], warnings: ['Selected August overrides July in the worksheet.'] });
-    mocks.match.mockReturnValue({ entries: [{ ...entry }], errors: [], warnings: ['One section learner is missing and will be left unchanged.'], unmatchedMasterlist: ['Other learner'] });
+    mocks.match.mockReturnValue({ entries: [{ ...entry }], errors: [], warnings: ['One section learner is missing and will be left unchanged.'], unmatchedMasterlist: ['Other learner'], unmatchedFile: [] });
     await review();
     expect(host.textContent).toContain('Selected August overrides July');
     expect(host.textContent).toContain('One section learner is missing');
     expect(button('Import attendance').disabled).toBe(true);
+  });
+
+  it.each([
+    { description: 'Excel-only learners', unmatchedFile: [missingRow], unmatchedMasterlist: [], heading: 'Excel learners missing from the website masterlist (1)' },
+    { description: 'website-only learners', unmatchedFile: [], unmatchedMasterlist: ['Garcia, Cara'], heading: 'Website learners missing from the Excel file (1)' },
+    { description: 'learners missing in both directions', unmatchedFile: [missingRow], unmatchedMasterlist: ['Garcia, Cara'], heading: 'Excel learners missing from the website masterlist (1)' },
+  ])('imports matched learners after separately acknowledging $description', async ({ unmatchedFile, unmatchedMasterlist, heading }) => {
+    mocks.match.mockReturnValue({ entries: [entry], errors: [], warnings: ['Missing learners will be skipped.'], unmatchedFile, unmatchedMasterlist });
+    await review();
+    expect(host.textContent).toContain(heading);
+    if (unmatchedFile.length) {
+      expect(host.textContent).toContain('Row 14: SANTOS, BEN · LRN 000000000002');
+    }
+    if (unmatchedMasterlist.length) {
+      expect(host.textContent).toContain('Website learners missing from the Excel file (1)');
+      expect(host.textContent).toContain('Garcia, Cara');
+    }
+    await confirm();
+    expect(button('Import attendance').disabled).toBe(true);
+    await skipMissing();
+    expect(button('Import attendance').disabled).toBe(false);
+    await act(async () => button('Import attendance').click());
+    expect(mocks.save).toHaveBeenCalledWith(expect.objectContaining({ entries: [entry] }));
+    expect(host.textContent).toContain(`Excel rows skipped: ${unmatchedFile.length}; website learners left unchanged: ${unmatchedMasterlist.length}.`);
+  });
+
+  it.each(['Row 14: ambiguous match.', 'Row 14: LRN and learner name disagree.', 'Row 14: Present + Absent exceeds 31 days.'])('keeps validation error blocking even with missing learners: %s', async error => {
+    mocks.match.mockReturnValue({ entries: [entry], errors: [error], warnings: ['Missing learners will be skipped.'], unmatchedFile: [missingRow], unmatchedMasterlist: [] });
+    await review();
+    expect(host.textContent).toContain(error);
+    expect(skipMissingControl().matches(':disabled')).toBe(true);
+    await skipMissing(); await confirm();
+    expect(button('Import attendance').disabled).toBe(true);
+    await act(async () => button('Import attendance').click());
+    expect(mocks.save).not.toHaveBeenCalled();
+  });
+
+  it.each(['month', 'worksheet', 'file', 'validation'])('requires renewed skip confirmation after a %s change', async change => {
+    mocks.match.mockReturnValue({ entries: [entry], errors: [], warnings: [], unmatchedFile: [missingRow], unmatchedMasterlist: ['Garcia, Cara'] });
+    await review(); await confirm(); await skipMissing();
+    expect(button('Import attendance').disabled).toBe(false);
+    if (change === 'month') await select('Attendance month', 'Aug');
+    if (change === 'worksheet') await select('Worksheet', '1');
+    if (change === 'file') await file('SF2-revised.xlsx');
+    await act(async () => button('Validate attendance').click());
+    expect(skipMissingControl().checked).toBe(false);
+    await confirm();
+    expect(button('Import attendance').disabled).toBe(true);
+    await skipMissing();
+    expect(button('Import attendance').disabled).toBe(false);
+  });
+
+  it('explains when no learners match and never submits an empty import', async () => {
+    mocks.match.mockReturnValue({ entries: [], errors: [], warnings: ['Missing learners will be skipped.'], unmatchedFile: [missingRow], unmatchedMasterlist: ['Garcia, Cara'] });
+    await review();
+    expect(host.textContent).toContain('No learners matched the selected section. Check the worksheet, section, and learner names before importing.');
+    expect(skipMissingControl().matches(':disabled')).toBe(true);
+    expect(button('Import attendance').disabled).toBe(true);
+    await act(async () => button('Import attendance').click());
+    expect(mocks.save).not.toHaveBeenCalled();
   });
 
   it('rejects non-Excel files without starting the workbook reader', async () => {
