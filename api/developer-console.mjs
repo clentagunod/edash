@@ -196,7 +196,18 @@ export function createDeveloperConsoleHandler({ environment = process.env, servi
       const sourceTenant = api.tenant(sourceProject);
       let caller;
       try { caller = await sourceTenant.auth.verifyIdToken(authorization[1], true); }
-      catch { throw failure(401, 'Your sign-in has expired or is invalid. Sign in again.'); }
+      catch (error) {
+        const code = typeof error?.code === 'string' && /^auth\/[a-z-]+$/.test(error.code) ? error.code : 'auth/verification-failed';
+        console.error('Developer Console token verification failed', { code });
+        if (code === 'auth/insufficient-permission') {
+          throw failure(503, 'The server service account cannot read Firebase Authentication in your school project. Grant it Authentication user-read access in that project, then retry.');
+        }
+        if (code === 'auth/user-disabled') throw failure(403, 'Your Firebase Authentication account is disabled. Contact your school administrator.');
+        if (['auth/invalid-credential', 'auth/internal-error', 'auth/project-not-found'].includes(code)) {
+          throw failure(503, 'The server could not verify your sign-in. Check the service-account credentials and school Firebase project configuration.');
+        }
+        throw failure(401, 'Your sign-in has expired or is invalid, or belongs to a different school Firebase project. Sign out, select your school, and sign in again.');
+      }
       const profile = await sourceTenant.db.collection('users').doc(caller.uid).get();
       if (!profile.exists || profile.data().role !== 'Developer' || profile.data().status !== 'Active') throw failure(403, 'Only an active Developer account can use Developer Console.');
 
