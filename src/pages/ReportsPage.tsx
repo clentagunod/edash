@@ -1,5 +1,5 @@
 import LegacyPage from './LegacyPage';
-import html from './markup/reports.html?raw';
+import html from './markup/reports.htm?raw';
 import { requireAuth } from '../lib/auth';
 import { initReports } from '../lib/reports';
 

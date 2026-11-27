@@ -1,5 +1,5 @@
 import LegacyPage from './LegacyPage';
-import html from './markup/eosy-report.html?raw';
+import html from './markup/eosy-report.htm?raw';
 import { requireAuth } from '../lib/auth';
 import { initEosyReport } from '../lib/eosy-report';
 

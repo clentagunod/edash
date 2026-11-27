@@ -13,6 +13,8 @@ import { compareProfileLearners, formatLearnerName, formatProfileLearnerName } f
 import { initProfileSortControls } from './profile-list-sorting';
 import { matchesProfileSection, updateProfileSectionFilter } from './profile-section-filter';
 import { createProfileEditor } from './profile-editor';
+import { assessmentGrades } from './assessment-grades';
+import { schoolGradeLevels } from '../../shared/school-type.mjs';
 
 export let mathProfiles = [];
 export let mathPage = 1;
@@ -103,13 +105,14 @@ export function compareMathProfiles(first, second) {
 }
 
 export function renderMathCharts(records = mathProfiles) {
+  const grades = assessmentGrades(APP_CONFIG.gradeLevels || schoolGradeLevels(APP_CONFIG.schoolType), 'RMA');
   renderProfileDistributionCharts(
     "mathProfileCharts",
     records,
     "RMA",
     RMA_CATEGORIES,
-    ["Grade 1", "Grade 2", "Grade 3", "Grade 4", "Grade 5", "Grade 6"],
-    ["Grade 1", "Grade 2", "Grade 3", "Grade 4", "Grade 5", "Grade 6"],
+    grades,
+    grades,
     "Math",
   );
 }

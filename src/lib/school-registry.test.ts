@@ -17,6 +17,7 @@ describe('school directory tenant selection', () => {
     enabled: true as const,
     name: 'Sample Elementary School',
     nickname: 'Sample ES',
+    schoolType: 'ES',
     logoUrl: '/assets/sample-logo.png',
     videoUrl: '',
     firebaseConfig: {
@@ -118,6 +119,25 @@ describe('school directory tenant selection', () => {
     storeActiveSchool(school);
     expect(getStoredSchool()?.canUseEduAI).toBe(true);
     expect(isRegisteredSchool({ ...school, canUseEduAI: 'true' })).toBe(false);
+  });
+
+  it('defaults legacy schools to elementary and normalizes accepted school type aliases', () => {
+    const { schoolType, ...legacy } = validSchool;
+    expect(isRegisteredSchool(legacy)).toBe(true);
+    localStorage.setItem('edash.activeSchool', JSON.stringify(legacy));
+    expect(getStoredSchool()?.schoolType).toBe('ES');
+    storeActiveSchool({ ...validSchool, schoolType: 'JHS+SHS' });
+    expect(getActiveSchool().schoolType).toBe('JHS_SHS');
+    expect(JSON.parse(localStorage.getItem('edash.activeSchool')!).schoolType).toBe('JHS_SHS');
+    for (const schoolType of ['unknown', 'IS', 'ES_JHS', 'ES+JHS+SHS', 7, {}, true]) {
+      expect(isRegisteredSchool({ ...validSchool, schoolType })).toBe(false);
+    }
+  });
+
+  it('refreshes tenant configuration when the centrally configured school type changes', () => {
+    expect(sameSchoolRegistration(validSchool, { ...validSchool, schoolType: 'JHS' })).toBe(false);
+    expect(sameSchoolRegistration({ ...validSchool, schoolType: 'JHS+SHS' }, { ...validSchool, schoolType: 'JHS_SHS' })).toBe(true);
+    expect(sameSchoolRegistration(validSchool, { ...validSchool, schoolType: undefined })).toBe(true);
   });
 
   it('accepts and validates the optional color gradient tag from school registration', () => {
@@ -232,7 +252,7 @@ describe('school directory tenant selection', () => {
 });
 
 describe('single-school registry lookup', () => {
-  const school = { id: 'direct-school', enabled: true, name: 'Direct School', nickname: 'Direct', logoUrl: '/assets/logo.png', videoUrl: '', firebaseConfig: { apiKey: 'key', authDomain: 'school.test', projectId: 'project', appId: 'app' } };
+  const school = { id: 'direct-school', enabled: true, name: 'Direct School', nickname: 'Direct', schoolType: 'ES', logoUrl: '/assets/logo.png', videoUrl: '', firebaseConfig: { apiKey: 'key', authDomain: 'school.test', projectId: 'project', appId: 'app' } };
   let get: ReturnType<typeof vi.fn>;
   let doc: ReturnType<typeof vi.fn>;
   let collection: ReturnType<typeof vi.fn>;

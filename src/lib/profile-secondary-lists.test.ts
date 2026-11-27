@@ -30,8 +30,8 @@ vi.mock('./profile-charts', () => ({ initProfileSectionTabs: vi.fn() }));
 
 import { exportNutritionExcel, initNutritionPage, loadNutritionStatus } from './nutrition';
 import { initEosyReport, loadEosyReport, renderEosyReport } from './eosy-report';
-import nutritionMarkup from '../pages/markup/nutritional-status.html?raw';
-import eosyMarkup from '../pages/markup/eosy-report.html?raw';
+import nutritionMarkup from '../pages/markup/nutritional-status.htm?raw';
+import eosyMarkup from '../pages/markup/eosy-report.htm?raw';
 
 const records = [
   { learnerId: '000000000003', firstName: 'Ana', middleName: 'Maria Luz', lastName: 'Zulu', name: 'Ana Maria Luz Zulu', gradeLevel: 'Grade 3', section: 'B', gender: 'Female', bosyNutritionalStatus: 'Normal', eosyStatus: 'Promoted' },

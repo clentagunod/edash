@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { normalizeAssetReference } from "../shared/asset-reference.mjs";
+import { normalizeSchoolType, SCHOOL_TYPES } from "../shared/school-type.mjs";
 
 function option(name, fallback = "") {
   const index = process.argv.indexOf(`--${name}`);
@@ -44,6 +45,8 @@ export function validateRegistration(value) {
 
   const name = String(value.name || "").trim();
   const nickname = String(value.nickname || "").trim();
+  const schoolType = normalizeSchoolType(value.schoolType);
+  if (schoolType === null) throw new Error(`schoolType must be one of: ${SCHOOL_TYPES.join(", ")}.`);
   const tagline = value.tagline === undefined ? "" : value.tagline;
   if (value.projectName !== undefined && (typeof value.projectName !== "string" || value.projectName.length > 120)) {
     throw new Error("projectName must be a string of at most 120 characters.");
@@ -115,6 +118,7 @@ export function validateRegistration(value) {
     enabled: true,
     name,
     nickname,
+    ...(value.schoolType === undefined ? {} : { schoolType }),
     ...(value.projectName === undefined ? {} : { projectName: value.projectName.trim() }),
     ...(value.tagline === undefined ? {} : { tagline: tagline.trim() }),
     ...(value.colorGradientTag === undefined ? {} : { colorGradientTag }),

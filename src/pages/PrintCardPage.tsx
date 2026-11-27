@@ -1316,7 +1316,7 @@ export default function PrintCardPage() {
                 <span>Grade level</span>
                 <select value={gradeFilter} onChange={(event) => setGradeFilter(getInputValue(event))}>
                   <option value="">All grades</option>
-                  {['Kinder', 'Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6'].map((grade) => <option key={grade}>{grade}</option>)}
+                  {APP_CONFIG.gradeLevels.map((grade: string) => <option key={grade}>{grade}</option>)}
                 </select>
               </label>
               <label className="student-card-field">

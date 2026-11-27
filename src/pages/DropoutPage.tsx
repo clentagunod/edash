@@ -1,5 +1,5 @@
 import LegacyPage from './LegacyPage';
-import html from './markup/dropout.html?raw';
+import html from './markup/dropout.htm?raw';
 import { requireAuth } from '../lib/auth';
 import { initDropout } from '../lib/dropout';
 

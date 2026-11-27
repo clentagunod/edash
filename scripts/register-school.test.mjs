@@ -29,6 +29,23 @@ const validRegistration = {
 };
 
 describe("school registration schema", () => {
+  it('normalizes supported school type aliases and rejects unknown types before writing', () => {
+    for (const [schoolType, expected] of [['ES', 'ES'], ['JHS', 'JHS'], ['JHS+SHS', 'JHS_SHS'], ['SHS', 'SHS']]) {
+      const registration = validateRegistration({ ...validRegistration, schoolType });
+      expect(registration.schoolType).toBe(expected);
+      expect(buildSchoolDocument(registration, {}, 'server-time').schoolType).toBe(expected);
+    }
+    for (const schoolType of ['unknown', 'IS', 'ES_JHS', 'ES+JHS+SHS', 7, {}, true]) {
+      expect(() => validateRegistration({ ...validRegistration, schoolType })).toThrow('schoolType must be one of');
+    }
+  });
+
+  it('retains an existing school type when omitted from an older registration JSON', () => {
+    const registration = validateRegistration(validRegistration);
+    expect(registration).not.toHaveProperty('schoolType');
+    expect(buildSchoolDocument(registration, { schoolType: 'JHS' }, 'server-time').schoolType).toBe('JHS');
+  });
+
   it.each(assetReferenceCases.accepted)("normalizes video paths and hosted URLs: $input", ({ input, expected }) => {
     expect(validateRegistration({ ...validRegistration, videoUrl: input }).videoUrl).toBe(expected);
   });

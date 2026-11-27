@@ -1,4 +1,4 @@
-const GRADE_LEVEL_ORDER = ['Kinder', 'Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6'];
+const GRADE_LEVEL_ORDER = ['Kinder', ...Array.from({ length: 12 }, (_, index) => `Grade ${index + 1}`)];
 
 export function compareGradeLevelLabels(first: string, second: string): number {
   const rank = (label: string) => {

@@ -6,9 +6,11 @@ import type { ScanResult } from '../lib/student-import/types';
 const mocks = vi.hoisted(() => ({
   parse: vi.fn(), scan: vi.fn(), dispose: vi.fn(), inspect: vi.fn(), upload: vi.fn(), download: vi.fn(),
   years: vi.fn(), sections: vi.fn(), allowedSections: vi.fn(),
+  configuration: vi.fn(), saveConfiguration: vi.fn(), admin: vi.fn(), columns: vi.fn(),
 }));
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-vi.mock('../lib/app-config', () => ({ APP_CONFIG: { schoolId: 'school-a', branding: { schoolName: 'School A' } } }));
+vi.mock('../lib/app-config', () => ({ APP_CONFIG: { schoolId: 'school-a', branding: { schoolName: 'School A' } }, isSchoolAdmin: mocks.admin }));
+vi.mock('../lib/school-structure-store', () => ({ getSchoolStructureConfig: mocks.configuration, saveSchoolStructureConfig: mocks.saveConfiguration }));
 vi.mock('../lib/firestore-api', () => ({
   fsGetSchoolYears: mocks.years,
   fsGetSections: mocks.sections,
@@ -16,7 +18,7 @@ vi.mock('../lib/firestore-api', () => ({
 vi.mock('../lib/student-import/access', () => ({ studentImportSections: mocks.allowedSections }));
 vi.mock('../lib/student-import/firestore-store', () => ({ studentImportStore: {} }));
 vi.mock('../lib/student-import/worker-client', () => ({ StudentImportReader: class {
-  parse = mocks.parse; scan = mocks.scan; dispose = mocks.dispose;
+  parse = mocks.parse; scan = mocks.scan; dispose = mocks.dispose; columns = mocks.columns;
 } }));
 vi.mock('../lib/student-import/upload', () => ({ inspectStudentTargets: mocks.inspect, uploadStudents: mocks.upload }));
 vi.mock('../lib/student-import/download', () => ({ downloadStudentJson: mocks.download, studentTemplate: () => [] }));
@@ -35,6 +37,9 @@ describe('Import students review workflow', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     mocks.parse.mockResolvedValue({ sheets: ['Students'] });
+    mocks.admin.mockReturnValue(false);
+    mocks.configuration.mockResolvedValue({ version: 1, revision: 0, learnerFields: [], programs: [], importTemplates: [], reportTemplates: [] });
+    mocks.columns.mockResolvedValue([{ column: 0, label: 'LRN', field: 'learnerId' }, { column: 1, label: 'Name', field: 'name' }, { column: 2, label: 'Transport', field: '' }]);
     mocks.scan.mockResolvedValue(validScan);
     mocks.inspect.mockResolvedValue({ existing: 0, conflicts: [] });
     mocks.upload.mockResolvedValue({ created: 1, updated: 0, skipped: 0, processed: 1 });
@@ -84,6 +89,43 @@ describe('Import students review workflow', () => {
     expect(container.textContent).not.toContain('Student preview');
   });
 
+  it('invalidates the review when a source column is remapped and sends the choices to the next scan', async () => {
+    await scanFile();
+    const destination = container.querySelector<HTMLSelectElement>('[aria-label="Import destination for Transport"]')!;
+    await act(async () => { destination.value = 'guardian'; destination.dispatchEvent(new Event('change', { bubbles: true })); });
+    expect(container.textContent).not.toContain('Student preview');
+    await act(async () => button('Scan and validate').click());
+    expect(mocks.scan).toHaveBeenLastCalledWith(0, expect.objectContaining({ columnMappings: { Transport: 'guardian' } }));
+  });
+
+  it('applies a saved school template and rescans with its mapping and parsing options', async () => {
+    mocks.configuration.mockResolvedValue({ version: 1, revision: 2, learnerFields: [], programs: [], reportTemplates: [], importTemplates: [{ id: 'import_school', name: 'School worksheet', dateOrder: 'dmy', headerRows: 1, mappings: { Transport: 'guardian' } }] });
+    await act(async () => root.render(<StudentImportPanel authorized={false} />));
+    await act(async () => root.render(<StudentImportPanel authorized />));
+    await selectOption('Saved import template', 'import_school');
+    await scanFile();
+    expect(mocks.scan).toHaveBeenLastCalledWith(0, expect.objectContaining({ columnMappings: { Transport: 'guardian' }, dateOrder: 'dmy', headerRows: 1 }));
+  });
+
+  it('uploads administrator imports directly and shows upload progress until completion', async () => {
+    mocks.admin.mockReturnValue(true);
+    let finish: (summary: { created: number; updated: number; skipped: number; processed: number }) => void;
+    mocks.upload.mockImplementation((_store, _year, _students, _mode, progress) => {
+      progress({ created: 0, updated: 0, skipped: 0, processed: 0 });
+      return new Promise(resolve => { finish = resolve; });
+    });
+    await scanFile();
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await act(async () => button('Review and upload').click());
+    expect(mocks.upload).toHaveBeenCalledWith({}, '2026-2027', validScan.students, 'skip', expect.any(Function));
+    expect(container.textContent).toContain('Uploading 0 of 1 students');
+    expect(container.textContent).toContain('Keep this page open during upload');
+    expect(button('Review and upload').disabled).toBe(true);
+    await act(async () => finish!({ created: 1, updated: 0, skipped: 0, processed: 1 }));
+    expect(container.textContent).toContain('Done. 1 added');
+    expect(container.textContent).not.toContain('background');
+  });
+
   it('keeps the reviewed data while navigating sections and collapsing advanced settings', async () => {
     const advanced = container.querySelector<HTMLDetailsElement>('.student-import-advanced')!;
     await scanFile();
@@ -123,6 +165,22 @@ describe('Import students review workflow', () => {
     expect(button('Download normalized JSON').disabled).toBe(true);
     expect(mocks.inspect).not.toHaveBeenCalled();
     expect(container.textContent).toContain('Row 8: Invalid LRN');
+  });
+
+  it('shows father fallback mappings and the selected guardian before upload', async () => {
+    const scan: ScanResult = {
+      ...validScan,
+      mappings: [...validScan.mappings, { column: 2, label: "Parents / Father's Name", field: 'guardian', guardianSource: 'father' }],
+      students: validScan.students.map(student => ({ ...student, guardian: 'Agsoy, Jonnel Maniquez' })),
+    };
+    mocks.scan.mockResolvedValue(scan);
+    await scanFile();
+    expect(container.textContent).toContain('guardian (father fallback)');
+    expect(container.textContent).toContain('Agsoy, Jonnel Maniquez');
+    expect(button('Review and upload').disabled).toBe(false);
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await act(async () => button('Review and upload').click());
+    expect(mocks.upload).toHaveBeenCalledWith({}, '2026-2027', scan.students, 'skip', expect.any(Function));
   });
 
   it('blocks archived conflicts and invalidates the preview after option changes', async () => {

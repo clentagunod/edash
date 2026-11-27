@@ -5,12 +5,13 @@ import { requireAuth } from './auth';
 import { canManageLearners, isTeacher, isVisitorSession, storedAppProfile, teacherAssignmentsForProfile } from './app-config';
 import { getSelectedSchoolYear, initYearSwitcher, setSelectedSchoolYear } from './school-year';
 import { fsSubscribeLearners, fsSyncEnrollmentData } from './firestore-api';
+import { compareGradeLevelLabels } from './grade-level-order';
 
 export let enrollmentRequestId = 0;
 /** Live learner subscription for the selected year — enrollment counts update instantly on any learner change. */
 export let enrollmentLearnerUnsubscribe = null;
 
-export const ENROLLMENT_GRADE_ORDER = ["Kinder", "Grade 1", "Grade 2", "Grade 3", "Grade 4", "Grade 5", "Grade 6"];
+export const ENROLLMENT_GRADE_ORDER = ['Kinder', ...Array.from({ length: 12 }, (_, index) => `Grade ${index + 1}`)];
 
 export function enrollmentGradeLabel(value) {
   const text = String(value || "").trim();
@@ -126,11 +127,7 @@ export function renderEnrollmentData(result) {
   const rows = (Array.isArray(result.rows) ? result.rows : []).filter((row) => !assignments.length || assignments.some((assignment) => String(row.gradeLevel || "").trim().toLowerCase() === String(assignment.gradeLevel || "").trim().toLowerCase() && String(row.section || "").trim().toLowerCase() === String(assignment.section || "").trim().toLowerCase()));
   const totalsByGrade = new Map((result.gradeTotals || []).map((row) => [enrollmentGradeLabel(row.gradeLevel), row]));
   const html = [];
-  const gradeOrder = [...new Set(rows.map((row) => enrollmentGradeLabel(row.gradeLevel)))].sort((a, b) => {
-    const first = ENROLLMENT_GRADE_ORDER.indexOf(a);
-    const second = ENROLLMENT_GRADE_ORDER.indexOf(b);
-    return (first < 0 ? Number.MAX_SAFE_INTEGER : first) - (second < 0 ? Number.MAX_SAFE_INTEGER : second) || a.localeCompare(b);
-  });
+  const gradeOrder = [...new Set(rows.map((row) => enrollmentGradeLabel(row.gradeLevel)))].sort(compareGradeLevelLabels);
 
   gradeOrder.forEach((gradeLevel) => {
     const gradeRows = rows.filter((row) => enrollmentGradeLabel(row.gradeLevel) === gradeLevel);

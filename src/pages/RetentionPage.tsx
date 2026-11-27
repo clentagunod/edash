@@ -1,6 +1,6 @@
 import LegacyPage from './LegacyPage';
 import '../styles/pages/promotion.css';
-import html from './markup/retention.html?raw';
+import html from './markup/retention.htm?raw';
 import { requireAuth } from '../lib/auth';
 import { initRetention } from '../lib/promotion';
 

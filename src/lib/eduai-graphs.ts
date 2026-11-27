@@ -8,6 +8,7 @@ import {
 } from './profile-charts';
 import { buildNutritionGraphData, NUTRITION_STATUS_CATEGORIES } from './nutrition-charts';
 import { learnerTaggingData, programDistributionData } from './program-distribution';
+import { assessmentGrades, readingInstrumentForGrade } from './assessment-grades';
 
 export interface EduAiGraphPoint {
   label: string;
@@ -104,46 +105,51 @@ export function buildEduAiGraphs(learners: Array<Record<string, unknown>>): EduA
       .map(({ label, value, percent }) => ({ label, count: value, percent: Number(percent.toFixed(2)) })),
   };
 
-  const coverage = (title: string, fields: string[]): EduAiGraph => ({
+  const coverage = (title: string, fields: string[] | ((learner: Record<string, unknown>) => string[])): EduAiGraph => ({
     title,
     description: 'Number of learners with at least one chart assessment value, by grade.',
     points: grades.map((grade) => ({
       label: grade,
       count: learners.filter((learner) =>
-        String(learner.gradeLevel || '').trim() === grade && fields.some((field) => Boolean(learner[field])),
+        String(learner.gradeLevel || '').trim() === grade && (typeof fields === 'function' ? fields(learner) : fields).some((field) => Boolean(learner[field])),
       ).length,
     })),
   });
 
-  const readingCrla = learners.filter((learner) => ['grade1', 'grade2', 'grade3'].includes(normalizeProfileGrade(learner.gradeLevel)));
-  const readingPhilIri = learners.filter((learner) => ['grade4', 'grade5', 'grade6'].includes(normalizeProfileGrade(learner.gradeLevel)));
+  const crlaGrades = assessmentGrades(grades, 'CRLA');
+  const philIriGrades = assessmentGrades(grades, 'Phil-IRI');
+  const readingCrla = learners.filter((learner) => readingInstrumentForGrade(learner.gradeLevel) === 'CRLA');
+  const readingPhilIri = learners.filter((learner) => readingInstrumentForGrade(learner.gradeLevel) === 'Phil-IRI');
   const graphList: EduAiGraph[] = [
     enrollmentByGrade,
     programMix,
     learnerTagging,
-    coverage('Reports: reading-profile coverage by grade', ['bosyCRLA', 'mosyCRLA', 'eosyCRLA', 'bosyPhilIRI', 'mosyPhilIRI', 'eosyPhilIRI']),
+    coverage('Reports: reading-profile coverage by grade', learner => {
+      const instrument = readingInstrumentForGrade(learner.gradeLevel);
+      return instrument ? PROFILE_PERIODS.map(({ key }) => `${key}${instrument === 'CRLA' ? 'CRLA' : 'PhilIRI'}`) : [];
+    }),
     coverage('Reports: math-profile coverage by grade', ['bosyRMA', 'mosyRMA', 'eosyRMA']),
     coverage('Reports: nutritional-record coverage by grade', ['bosyNutritionalStatus', 'mosyNutritionalStatus', 'eosyNutritionalStatus']),
-    profileGraph(
+    ...(crlaGrades.length ? [profileGraph(
       'Reading Profile: CRLA distribution',
       readingCrla,
       ['bosyCRLA', 'mosyCRLA', 'eosyCRLA'],
       CRLA_CATEGORIES,
-      grades.filter((grade) => ['grade1', 'grade2', 'grade3'].includes(normalizeProfileGrade(grade))),
-    ),
+      crlaGrades,
+    )] : []),
     profileGraph(
       'Reading Profile: Phil-IRI distribution',
       readingPhilIri,
       ['bosyPhilIRI', 'mosyPhilIRI', 'eosyPhilIRI'],
       PHIL_IRI_CATEGORIES,
-      grades.filter((grade) => ['grade4', 'grade5', 'grade6'].includes(normalizeProfileGrade(grade))),
+      philIriGrades,
     ),
     profileGraph(
       'Math Profile: RMA distribution',
       learners,
       ['bosyRMA', 'mosyRMA', 'eosyRMA'],
       RMA_CATEGORIES,
-      grades,
+      assessmentGrades(grades, 'RMA'),
     ),
   ];
 

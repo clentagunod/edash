@@ -1,5 +1,5 @@
 import LegacyPage from './LegacyPage';
-import html from './markup/program-aral.html?raw';
+import html from './markup/program-aral.htm?raw';
 import { requireAuth } from '../lib/auth';
 import { initLearnerListPage } from '../lib/learner-list';
 

@@ -21,9 +21,23 @@ function jsonTable(text: string): ParsedFile {
     if (!records.every(row => row && typeof row === 'object' && !Array.isArray(row))) {
       throw new Error('Every JSON row must be a labelled object, or every row must be an array.');
     }
-    const labels = [...new Set(records.flatMap(row => Object.keys(row)))];
+    const flattened = records.map(row => {
+      const result = { ...row };
+      if (Array.isArray(result.programTags)) {
+        for (const id of result.programTags) if (typeof id === 'string') result[`program.${id}`] = true;
+        delete result.programTags;
+      }
+      for (const [key, prefix] of [['extra', 'extra'], ['programTagUpdates', 'program']] as const) {
+        if (result[key] && typeof result[key] === 'object' && !Array.isArray(result[key])) {
+          for (const [id, value] of Object.entries(result[key])) result[`${prefix}.${id}`] = value;
+          delete result[key];
+        }
+      }
+      return result;
+    });
+    const labels = [...new Set(flattened.flatMap(row => Object.keys(row)))];
     if (labels.length > IMPORT_LIMITS.columns) throw new Error('Too many columns (maximum 256).');
-    rows = [labels, ...records.map(row => labels.map(label => row[label] ?? null))];
+    rows = [labels, ...flattened.map(row => labels.map(label => row[label] ?? null))];
   }
   if (rows.some(row => row.length > IMPORT_LIMITS.columns)) throw new Error('Too many columns (maximum 256).');
   return {

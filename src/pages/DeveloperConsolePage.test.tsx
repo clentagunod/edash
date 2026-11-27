@@ -43,6 +43,15 @@ function changeInput(input: HTMLInputElement, value: string) {
 function changeSelect(input: HTMLSelectElement, value: string) { input.value = value; input.dispatchEvent(new Event('change', { bubbles: true })); }
 
 describe('Developer Console school information', () => {
+  it('saves the selected educational school type in the central registration', async () => {
+    await act(async () => root.render(<DeveloperConsoleWorkspace />));
+    const schoolType = container.querySelector<HTMLSelectElement>('select[name="schoolType"]')!;
+    expect(schoolType.value).toBe('ES');
+    act(() => changeSelect(schoolType, 'JHS_SHS'));
+    await act(async () => button('Save school information').click());
+    expect(developerConsoleUpdateSchool).toHaveBeenCalledWith(expect.objectContaining({ schoolType: 'JHS_SHS' }));
+  });
+
   it('edits registration fields while preserving unexposed metadata and revision', async () => {
     await act(async () => root.render(<DeveloperConsoleWorkspace />));
     expect(container.querySelectorAll('fieldset').length).toBe(7);

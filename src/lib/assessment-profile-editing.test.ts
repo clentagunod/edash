@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   math: { initialize: vi.fn(), reset: vi.fn(), dispose: vi.fn(), cell: vi.fn() },
   getReadingProfiles: vi.fn(), getMathProfiles: vi.fn(),
   tablePageSize: 10,
+  gradeLevels: ['Kinder', 'Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6'],
   exportIndicator: { update: vi.fn(), finish: vi.fn(), close: vi.fn(), cancelled: false },
 }));
 
@@ -12,23 +13,25 @@ vi.mock('./profile-editor', () => ({ createProfileEditor: ({ kind }: { kind: 're
 vi.mock('./sheets-api', () => ({ LPSApi: { getReadingProfiles: mocks.getReadingProfiles, getMathProfiles: mocks.getMathProfiles } }));
 vi.mock('./auth', () => ({ requireAuth: vi.fn() }));
 vi.mock('./shell', () => ({ escapeHtml: (value: unknown) => String(value ?? ''), renderShell: vi.fn(), showToast: vi.fn(), startExportIndicator: vi.fn(() => mocks.exportIndicator) }));
-vi.mock('./app-config', () => ({ APP_CONFIG: { branding: { schoolName: 'Test school' } }, appSchoolFilePrefix: () => 'test-school', paginationPageNumbers: () => [], isTeacher: () => false }));
+vi.mock('./app-config', () => ({ APP_CONFIG: { branding: { schoolName: 'Test school' }, get gradeLevels() { return mocks.gradeLevels; } }, appSchoolFilePrefix: () => 'test-school', paginationPageNumbers: () => [], isTeacher: () => false }));
 vi.mock('./preference-runtime', () => ({ currentUserPreferences: () => ({ tablePageSize: mocks.tablePageSize }), restoreFilterControls: vi.fn(), rememberFilterControls: vi.fn() }));
 vi.mock('./school-year', () => ({ getSelectedSchoolYear: () => '2026-2027', initYearSwitcher: vi.fn() }));
 vi.mock('./learner-list', () => ({ debounce: (callback: unknown) => callback }));
 vi.mock('./graph-enhancements', () => ({ initGraphEnhancements: vi.fn() }));
 
-import { exportReadingExcel, initReadingProfiles, loadReadingProfiles, readingMeasure, readingProfiles } from './reading-profile';
-import { exportMathExcel, initMathProfiles, loadMathProfiles, mathMeasure } from './math-profile';
+import { exportReadingExcel, initReadingProfiles, loadReadingProfiles, readingMeasure, readingProfiles, readingClassificationOptions, renderReadingCharts, renderReadingSummary } from './reading-profile';
+import { exportMathExcel, initMathProfiles, loadMathProfiles, mathMeasure, renderMathCharts } from './math-profile';
+import * as profileCharts from './profile-charts';
 import { initYearSwitcher } from './school-year';
 import { rememberFilterControls, restoreFilterControls } from './preference-runtime';
-import readingMarkup from '../pages/markup/reading-profile.html?raw';
-import mathMarkup from '../pages/markup/math-profile.html?raw';
+import readingMarkup from '../pages/markup/reading-profile.htm?raw';
+import mathMarkup from '../pages/markup/math-profile.htm?raw';
 
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(restoreFilterControls).mockReset();
   mocks.tablePageSize = 10;
+  mocks.gradeLevels = ['Kinder', 'Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6'];
   mocks.reading.cell.mockReturnValue('');
   mocks.math.cell.mockReturnValue('');
   mocks.reading.initialize.mockResolvedValue(undefined);
@@ -214,6 +217,41 @@ describe.each([
 });
 
 describe('assessment profile editing integration', () => {
+  it('offers only secondary reading classifications and charts for a junior high school', () => {
+    mocks.gradeLevels = ['Grade 7', 'Grade 8', 'Grade 9', 'Grade 10'];
+    document.body.innerHTML = '<div id="readingSummary"></div><div id="readingProfileCharts"></div><div id="readingProfileChartsPhilIri"></div><div id="mathProfileCharts"></div>';
+    const charts = vi.spyOn(profileCharts, 'renderProfileDistributionCharts').mockImplementation(() => {});
+    try {
+      expect(readingClassificationOptions()).toEqual(['Independent', 'Instructional', 'Frustration', 'Non reader']);
+      const records = [{ gradeLevel: 'Grade 7', reference: 'Phil-IRI', bosy: 'Instructional' }];
+      renderReadingCharts(records);
+      renderReadingSummary(records);
+      expect(document.getElementById('readingProfileCharts')?.hidden).toBe(true);
+      expect(document.getElementById('readingProfileChartsPhilIri')?.hidden).toBe(false);
+      expect(document.getElementById('readingSummary')?.textContent).not.toContain('CRLA');
+      expect(document.getElementById('readingSummary')?.textContent).toContain('1Phil-IRI');
+      expect(charts).toHaveBeenCalledWith('readingProfileChartsPhilIri', records, 'Phil-IRI', expect.anything(), mocks.gradeLevels, mocks.gradeLevels, 'Reading');
+      renderMathCharts(records);
+      expect(charts).toHaveBeenLastCalledWith('mathProfileCharts', records, 'RMA', expect.anything(), mocks.gradeLevels, mocks.gradeLevels, 'Math');
+    } finally { charts.mockRestore(); }
+  });
+
+  it('retains both instruments when the supplied grade coverage contains their respective grades', () => {
+    mocks.gradeLevels = ['Grade 1', 'Grade 3', 'Grade 7', 'Grade 10', 'Grade 12'];
+    document.body.innerHTML = '<div id="readingProfileCharts"></div><div id="readingProfileChartsPhilIri"></div>';
+    const charts = vi.spyOn(profileCharts, 'renderProfileDistributionCharts').mockImplementation(() => {});
+    try {
+      renderReadingCharts([]);
+      expect(document.getElementById('readingProfileCharts')?.hidden).toBe(false);
+      expect(charts).toHaveBeenCalledWith('readingProfileCharts', [], 'CRLA', expect.anything(), ['Grade 1', 'Grade 3'], ['Grade 1', 'Grade 3'], 'Reading');
+      expect(charts).toHaveBeenCalledWith('readingProfileChartsPhilIri', [], 'Phil-IRI', expect.anything(), ['Grade 7', 'Grade 10', 'Grade 12'], ['Grade 7', 'Grade 10', 'Grade 12'], 'Reading');
+    } finally { charts.mockRestore(); }
+  });
+
+  it('uses Phil-IRI fields for junior high learners with a legacy CRLA reference', () => {
+    readingMeasure({ gradeLevel: 'Grade 7', reference: 'CRLA', eosy: 'Instructional' }, 'eosy');
+    expect(mocks.reading.cell).toHaveBeenLastCalledWith(expect.anything(), 'eosyPhilIRI', 'Instructional', expect.objectContaining({ choices: expect.arrayContaining(['Independent', 'Instructional']) }));
+  });
   it('edits the original CRLA field with CRLA classification choices', () => {
     mocks.reading.cell.mockReturnValue('<select></select>');
     const record = { learnerId: 'learner-1', name: 'Learner One', gradeLevel: 'Grade 2', reference: 'CRLA', mosy: 'Developing' };

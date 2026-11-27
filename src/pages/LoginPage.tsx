@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import '../styles/pages/login.css';
-import html from './markup/login.html?raw';
+import html from './markup/login.htm?raw';
 import { forceLoginPageLightTheme, initLoginPage } from '../lib/auth';
 import { loadVideoWhenVisible } from '../lib/lazy-video';
 import { auth } from '../lib/firebase';

@@ -906,6 +906,7 @@ a.settings-option:focus-visible { outline: 3px solid var(--blue-300); outline-of
 .badge-sned { background: var(--tag-sned-bg); color: var(--tag-sned); }
 .badge-aral { background: var(--tag-aral-bg); color: var(--tag-aral); }
 .badge-neutral { background: var(--line-100); color: var(--ink-500); }
+.badge-custom-program { border: 1px solid color-mix(in srgb, var(--program-tag-color) 22%, transparent); background: color-mix(in srgb, var(--program-tag-color) 11%, white); color: var(--program-tag-color); }
 .badge-success { background: var(--success-100); color: var(--success-600); }
 .badge-warning { background: var(--warning-100); color: var(--warning-600); }
 .badge-danger { background: var(--danger-100); color: var(--danger-600); }

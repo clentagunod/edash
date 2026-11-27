@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 
 const config = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8'));
@@ -12,6 +12,19 @@ function rewrite(pathname) {
 }
 
 describe('Vercel application routing', () => {
+  it('keeps raw templates out of cleanUrls HTML redirects during vercel dev', async () => {
+    // Vercel redirects .html?raw requests before Vite can transform them,
+    // dropping the raw query and preventing the application entry from loading.
+    const templates = await readdir(new URL('../src/pages/markup/', import.meta.url));
+    expect(templates.length).toBeGreaterThan(20);
+    expect(templates.every(name => name.endsWith('.htm'))).toBe(true);
+    for (const page of ['LoginPage', 'SchoolSelectionPage']) {
+      const source = await readFile(new URL(`../src/pages/${page}.tsx`, import.meta.url), 'utf8');
+      expect(source).toMatch(/\.htm\?raw/);
+      expect(source).not.toMatch(/\.html\?raw/);
+    }
+  });
+
   it('uses clean URLs without rewriting to a redirecting HTML destination', () => {
     expect(config.cleanUrls).toBe(true);
     expect(config.trailingSlash).toBe(false);

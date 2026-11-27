@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import '../styles/pages/login.css';
-import html from './markup/school-selection.html?raw';
+import html from './markup/school-selection.htm?raw';
 import { auth } from '../lib/firebase';
 import { forceLoginPageLightTheme } from '../lib/auth';
 import { loadVideoWhenVisible } from '../lib/lazy-video';

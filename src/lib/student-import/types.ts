@@ -1,5 +1,7 @@
 export type Cell = string | number | boolean | null;
-export type StudentRecord = Record<string, string | number | boolean>;
+import type { LearnerFieldDefinition, ProgramDefinition } from '../school-structure-config';
+export type StudentValue = string | number | boolean | string[] | Record<string, string | number | boolean>;
+export type StudentRecord = Record<string, StudentValue>;
 export interface Table {
   name: string;
   rows: Cell[][];
@@ -17,8 +19,11 @@ export interface ImportOptions {
   headerRows: number; // 0 detects the header depth from merged ranges.
   sections: { gradeLevel: string; section: string }[];
   today?: string;
+  columnMappings?: Record<string, string>;
+  learnerFields?: LearnerFieldDefinition[];
+  programs?: ProgramDefinition[];
 }
-export interface Mapping { column: number; label: string; field: string }
+export interface Mapping { column: number; label: string; field: string; guardianSource?: 'father' }
 export interface ImportIssue { row: number; message: string }
 export interface ScanResult {
   headerRow: number;
@@ -30,5 +35,6 @@ export interface ScanResult {
   errors: ImportIssue[];
   warnings: ImportIssue[];
   skippedRows: number;
+  columns?: Mapping[];
 }
 export const IMPORT_LIMITS = { bytes: 10 * 1024 * 1024, rows: 20000, columns: 256, sheets: 30, milliseconds: 45000 };

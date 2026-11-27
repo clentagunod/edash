@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import markup from './markup/school-selection.html?raw';
+import markup from './markup/school-selection.htm?raw';
 
 describe('School selection information and privacy markup', () => {
   it('keeps the selection experience and long-form information in one scrollable page', () => {

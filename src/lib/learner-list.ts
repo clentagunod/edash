@@ -10,6 +10,7 @@ import { DEMO_LEARNERS, isSheetsApiConfigured } from './demo-data';
 import { fsAddLearner, fsDeleteLearner, fsDeleteLearners, fsGetCardPrintingPreferences, fsGetGradeLevelGradingConfigurations, fsGetGradeTermCount, fsGetLearner, fsGetLearnerPage, fsGetProfileEditingConfiguration, fsSubscribeLearners } from './firestore-api';
 import { PHIL_IRI_CATEGORIES } from './profile-charts';
 import { CURRICULUM_SUBJECTS, LEGACY_CURRICULUM_SUBJECT_IDS, curriculumSubjectIdsForGrade, normalizeCurriculumGrade, normalizeCurriculumSubjectPool } from './curriculum-subjects';
+import { ALL_CURRICULUM_SUBJECTS } from './curriculum-catalog';
 import { computeNumericalFinalGrades, DEFAULT_GRADE_TERM, FINAL_GRADE_TERM, GRADE_TERMS, gradeTermsForCount, gradesForTerm, mergeGradesForTerm } from './academic-grades';
 import { DEFAULT_GRADE_LEVEL_GRADING, gradeLevelConfigKey, normalizeGradeLevelGrading } from './grading-config';
 import { compareLearnersBySurname, formatLearnerName } from './learner-sorting';
@@ -17,6 +18,9 @@ import { ensureAnecdotalRecordsInput, organizeLearnerForm } from './learner-form
 import { collectLearnerCardFields, loadLearnerCardFields, syncLearnerCardTerm } from './learner-card-record';
 import { collectDocumentStatusFields, renderDocumentStatusFields } from './document-status';
 import { sf10EmailDetails } from './sf10-email';
+import { getSchoolStructureConfig } from './school-structure-store';
+import { configuredExtraValue, hasProgramTag, mergeProgramTags } from './learner-configuration';
+import { assessmentGradeNumber, readingInstrumentForGrade } from './assessment-grades';
 
 /**
  * ============================================================================
@@ -48,6 +52,9 @@ export let LL = {
   selectedIds: new Set(),
   loadedSchoolYear: "",
   extraFieldHeaders: [], // custom columns detected in the current Sheet, e.g. ["MotherTongue", "Remarks"]
+  fieldDefinitions: [],
+  programDefinitions: [],
+  configurationError: '',
   loadToken: 0, // bumped on every loadLearners() call so stale responses can be discarded
   enrollmentSectionsByYear: {},
   enrollmentSectionsInflight: {},
@@ -90,7 +97,7 @@ export function learnerProfileEditingRestricted() {
 export function applyLearnerProfileAccessToPayload(learner) {
   if (!learnerProfileEditingRestricted()) return learner;
   const update = { ...learner };
-  for (const field of ['gradesByTerm', 'extra', ...LEARNER_ASSESSMENT_FIELDS, ...CURRICULUM_SUBJECTS.map(({ id }) => id), ...LL.curriculumSubjects.map(({ id }) => id)]) delete update[field];
+  for (const field of ['gradesByTerm', 'extra', ...LEARNER_ASSESSMENT_FIELDS, ...ALL_CURRICULUM_SUBJECTS.map(({ id }) => id), 'mapeh', 'music', 'arts', 'pe', 'health', ...LL.curriculumSubjects.map(({ id }) => id)]) delete update[field];
   return update;
 }
 
@@ -128,7 +135,7 @@ const LEARNER_DETAIL_GROUPS = [
   { title: "Personal information", matches: (key) => ["learnerId", "firstName", "middleName", "lastName", "suffix", "name", "birthDate", "age", "gender"].includes(key) },
   { title: "Enrollment", matches: (key) => ["gradeLevel", "section", "schoolYear", "enrollmentStatus", "eosyStatus", "dateAdded"].includes(key) },
   { title: "Parent / guardian", matches: (key) => ["guardian", "contact"].includes(key) },
-  { title: "Programs", matches: (key) => ["is4Ps", "isIP", "isSNED", "isARAL", "isMuslim"].includes(key) },
+  { title: "Programs", matches: (key) => ["is4Ps", "isIP", "isSNED", "isARAL", "isMuslim", "programTags"].includes(key) },
   { title: "Learning assessments", matches: (key) => /^(bosy|mosy|eosy)(crla|philiri|rma)$/i.test(key) },
   { title: "Nutrition", matches: (key) => /^(bosy|mosy|eosy)(height|weight|nutritionalstatus)$/i.test(key) },
   { title: "Academic grades", matches: (key) => CURRICULUM_SUBJECT_IDS.has(key) || key === "gradesByTerm" },
@@ -155,6 +162,7 @@ const LEARNER_DETAIL_LABELS = {
   isSNED: "SNED learner",
   isARAL: "ARAL tagged",
   isMuslim: "Muslim learner",
+  programTags: "Additional programs",
   aralPan: "AralPan",
   esp: "ESP",
   pe: "PE",
@@ -386,13 +394,25 @@ export async function renderExtraFieldInputs(existingExtra) {
   container.style.display = "grid";
   container.innerHTML = `<div class="field extra-fields-loading"><span class="inline-spinner" aria-hidden="true"></span> Loading additional fields…</div>`;
   try {
-    if (isSheetsApiConfigured() && !LL.extraSchemaByYear[getSelectedSchoolYear()]) {
-      const schema = await LPSApi.getLearnerSchema(getSelectedSchoolYear());
-      LL.extraSchemaByYear[getSelectedSchoolYear()] = schema.extraFields || [];
-    }
-    LL.extraFieldHeaders = LL.extraSchemaByYear[getSelectedSchoolYear()] || [];
+    const schema = getSelectedSchoolYear() && typeof LPSApi.getLearnerSchema === 'function'
+      ? await LPSApi.getLearnerSchema(getSelectedSchoolYear()) : { extraFields: [] };
+    const configuration = schema.fieldDefinitions && schema.programs
+      ? { learnerFields: schema.fieldDefinitions, programs: schema.programs }
+      : await getSchoolStructureConfig();
+    LL.fieldDefinitions = configuration.learnerFields;
+    LL.programDefinitions = configuration.programs;
+    LL.configurationError = '';
+    const inactive = new Set(LL.fieldDefinitions.filter(field => !field.active).map(field => field.id));
+    LL.extraFieldHeaders = [...new Set([
+      ...LL.fieldDefinitions.filter(field => field.active).map(field => field.id),
+      ...(schema.extraFields || []), ...Object.keys(existingExtra || {}),
+    ])].filter(id => !inactive.has(id));
+    renderConfiguredProgramInputs(LL.editingLearnerOriginal);
+    updateConfiguredProgramFilter();
   } catch (e) {
-    LL.extraFieldHeaders = [];
+    LL.configurationError = e.message || 'School learner fields could not be loaded.';
+    container.innerHTML = `<p class="form-alert" role="alert">${escapeHtml(LL.configurationError)} Close and reopen this form to retry before saving.</p>`;
+    return;
   }
 
   if (LL.extraFieldHeaders.length === 0) {
@@ -402,26 +422,107 @@ export async function renderExtraFieldInputs(existingExtra) {
     return;
   }
 
+  const programGrid = document.querySelector('#learnerForm .checkbox-grid');
+  if (programGrid) for (const program of LL.programDefinitions.filter(item => item.legacyField)) {
+    const input = document.getElementById(`f_${program.legacyField}`);
+    const label = input?.closest('label');
+    if (input && label) { input.disabled = true; label.hidden = !program.active; label.replaceChildren(input, document.createTextNode(` ${program.label}`)); }
+  }
+
   container.style.display = "grid";
   container.innerHTML = LL.extraFieldHeaders
     .map(
-      (header, i) => `
-      <div class="field">
-        <label for="extra_${i}">${escapeHtml(humanizeHeader(header))}</label>
-        <input id="extra_${i}" value="${escapeHtml((existingExtra && existingExtra[header]) || "")}" />
-      </div>`
+      (header, i) => {
+        const definition = LL.fieldDefinitions.find(field => field.id === header);
+        const value = existingExtra?.[header] ?? '';
+        const required = definition?.required ? ' required aria-required="true"' : '';
+        const label = definition?.label || humanizeHeader(header);
+        let control;
+        if (definition?.type === 'select' || definition?.type === 'boolean') {
+          const options = definition.type === 'boolean' ? [['true', 'Yes'], ['false', 'No']] : definition.options.map(option => [option, option]);
+          if (value !== '' && !options.some(([option]) => option === String(value))) options.push([String(value), `${value} (saved value)`]);
+          control = `<select id="extra_${i}"${required}><option value="">Select ${escapeHtml(label)}</option>${options.map(([option, text]) => `<option value="${escapeHtml(option).replace(/"/g, '&quot;')}"${String(value) === option ? ' selected' : ''}>${escapeHtml(text)}</option>`).join('')}</select>`;
+        } else {
+          const type = ['number', 'date'].includes(definition?.type) ? definition.type : 'text';
+          control = `<input id="extra_${i}" type="${type}"${type === 'number' ? ' step="any"' : ''}${required} maxlength="2000" value="${escapeHtml(value).replace(/"/g, '&quot;')}" />`;
+        }
+        return `<div class="field"><label for="extra_${i}">${escapeHtml(label)}${required ? ' *' : ''}</label>${control}</div>`;
+      }
     )
     .join("");
   updateLearnerProfileAccessControls();
 }
 
 export function collectExtraFieldValues() {
-  const extra = {};
+  if (LL.configurationError) throw new Error('School learner configuration could not be loaded. Reopen this form before saving.');
+  const extra = { ...(LL.editingLearnerOriginal?.extra || {}) };
+  if (learnerProfileEditingRestricted()) return extra;
   LL.extraFieldHeaders.forEach((header, i) => {
     const input = document.getElementById("extra_" + i);
-    if (input) extra[header] = input.value.trim();
+    if (input) {
+      const definition = LL.fieldDefinitions.find(field => field.id === header);
+      const original = LL.editingLearnerOriginal?.extra?.[header];
+      const preservedOption = definition?.type === 'select' && original !== undefined && String(original) !== ''
+        && String(original) === input.value && !definition.options.includes(input.value);
+      extra[header] = preservedOption ? original : definition ? configuredExtraValue(definition, input.value) : input.value.trim();
+    }
   });
   return extra;
+}
+
+export function renderConfiguredProgramInputs(learner = {}) {
+  const grid = document.querySelector('#learnerForm .checkbox-grid');
+  if (!grid) return;
+  for (const program of LL.programDefinitions.filter(program => program.legacyField)) {
+    const input = document.getElementById(`f_${program.legacyField}`);
+    if (input) {
+      input.disabled = true;
+      const label = input.closest('label');
+      if (label) {
+        label.hidden = !program.active;
+        label.replaceChildren(input, document.createTextNode(` ${program.label}`));
+      }
+    }
+  }
+  grid.querySelector('[data-custom-programs]')?.remove();
+  const wrapper = document.createElement('div');
+  wrapper.dataset.customPrograms = 'true';
+  wrapper.className = 'checkbox-grid';
+  wrapper.style.gridColumn = '1 / -1';
+  for (const program of LL.programDefinitions.filter(program => program.active && !program.legacyField)) {
+    const label = document.createElement('label');
+    label.className = 'checkbox-tile';
+    const input = document.createElement('input');
+    input.type = 'checkbox'; input.dataset.programId = program.id;
+    input.checked = Array.isArray(learner.programTags) && learner.programTags.includes(program.id);
+    label.append(input, document.createTextNode(program.label)); wrapper.append(label);
+  }
+  for (const id of Array.isArray(learner.programTags) ? learner.programTags : []) {
+    if (!LL.programDefinitions.some(program => program.id === id)) {
+      const label = document.createElement('label'); label.className = 'checkbox-tile';
+      const input = document.createElement('input'); input.type = 'checkbox'; input.dataset.programId = id; input.checked = true;
+      label.append(input, document.createTextNode(`${id} (removed program)`)); wrapper.append(label);
+    }
+  }
+  if (wrapper.children.length) grid.append(wrapper);
+}
+
+export function collectConfiguredProgramTags() {
+  if (LL.configurationError) throw new Error('School program configuration could not be loaded. Reopen this form before saving.');
+  return mergeProgramTags(LL.editingLearnerOriginal?.programTags, LL.programDefinitions,
+    [...document.querySelectorAll('#learnerForm [data-program-id]:checked')].map(input => input.dataset.programId));
+}
+
+export function updateConfiguredProgramFilter() {
+  const filter = document.getElementById('programFilter');
+  if (!filter) return;
+  filter.querySelectorAll('[data-custom-program]').forEach(option => option.remove());
+  for (const program of LL.programDefinitions.filter(program => !program.legacyField)) {
+    const option = document.createElement('option');
+    option.value = program.id; option.textContent = `${program.label}${program.active ? '' : ' (inactive)'}`; option.disabled = !program.active;
+    option.dataset.customProgram = 'true'; filter.append(option);
+  }
+  filter.value = LL.programFilter;
 }
 
 function ensureAdminSectionFilter() {
@@ -491,7 +592,7 @@ function ensureLearnerSortFilter() {
       + '<option value="name-desc">Name (Z-A)</option>'
       + '<option value="date-newest">Recently added</option>'
       + '<option value="date-oldest">Oldest added</option>'
-      + '<option value="grade-section">Grade & section (Kinder to Grade 6)</option>'
+      + '<option value="grade-section">Grade & section (low to high)</option>'
       + '<option value="grade-asc">Grade level (low to high)</option>'
       + '<option value="grade-desc">Grade level (high to low)</option>'
       + '<option value="section-asc">Section (A-Z)</option>'
@@ -522,8 +623,9 @@ function selectedTeacherSectionAssignment() {
 
 function learnerQueryOptions(schoolYear, page = LL.page, pageSize = LL.pageSize) {
   const assignment = isTeacher() ? selectedTeacherSectionAssignment() : null;
+  const selectedProgram = LL.programDefinitions.find(item => item.id === (LL.program || LL.programFilter));
   return {
-    program: LL.program || LL.programFilter,
+    program: selectedProgram?.legacyField || (selectedProgram && !selectedProgram.legacyField ? '' : LL.program || LL.programFilter),
     search: LL.search,
     gradeLevel: assignment?.gradeLevel || LL.gradeLevel,
     section: assignment?.section || LL.section,
@@ -591,6 +693,7 @@ async function loadSortedLearnerPage(options, requestToken) {
   let result = await LPSApi.getLearners({ ...options, page: 1, pageSize: 100 });
   if (requestToken !== LL.loadToken) return null;
   const items = [...(result.items || [])];
+  const customProgram = LL.programDefinitions.find(program => program.id === (LL.program || LL.programFilter) && !program.legacyField);
   let page = 2;
   const pageSize = Math.max(1, Number(result.pageSize) || 100);
   while (items.length < Number(result.total || 0)) {
@@ -601,6 +704,11 @@ async function loadSortedLearnerPage(options, requestToken) {
     }
     items.push(...next.items);
     page += 1;
+  }
+  if (customProgram) {
+    const tagged = items.filter(learner => Array.isArray(learner.programTags) && learner.programTags.includes(customProgram.id));
+    result = { ...result, items: tagged, total: tagged.length };
+    items.splice(0, items.length, ...tagged);
   }
   const sorted = sortLearners(items, LL.sortBy);
   const start = (LL.page - 1) * LL.pageSize;
@@ -636,9 +744,21 @@ function rememberLearnerView(year) {
 export async function initLearnerListPage({ program, activeNavKey, title }) {
   await loadLearnerYearGradeTerms(getSelectedSchoolYear());
   LL.program = program || "";
+  LL.programFilter = '';
   LL.sortBy = "name-asc";
   LL.pageSize = currentUserPreferences().tablePageSize;
   renderShell(activeNavKey, title);
+  if (!isVisitorSession()) {
+    try {
+      const configuration = await getSchoolStructureConfig();
+      LL.programDefinitions = configuration.programs;
+      updateConfiguredProgramFilter();
+    } catch (error) { showToast(`School program filters could not be loaded: ${error.message}`, 'error'); }
+  }
+  if (program && !PROGRAM_FIELD_MAP[program]) {
+    try { LL.programDefinitions = (await getSchoolStructureConfig()).programs; }
+    catch (error) { showToast(`School programs could not be loaded: ${error.message}`, 'error'); }
+  }
   ensureLearnerToolbarLayout();
   ensureLearnerInspectModal();
   applyTeacherLearnerScope();
@@ -786,9 +906,7 @@ export async function loadLearners(schoolYear = getSelectedSchoolYear()) {
 export function filterDemoLearners() {
   let items = DEMO_LEARNERS.slice();
   const activeProgram = LL.program || LL.programFilter;
-  if (activeProgram && PROGRAM_FIELD_MAP[activeProgram]) {
-    items = items.filter((l) => l[PROGRAM_FIELD_MAP[activeProgram]]);
-  }
+  if (activeProgram) items = items.filter(learner => hasProgramTag(learner, activeProgram, PROGRAM_FIELD_MAP));
   if (isTeacher()) {
     items = filterLearnersByTeacherScope(items, teacherLearnerScope());
     const assignment = selectedTeacherSectionAssignment();
@@ -817,6 +935,7 @@ export function filterDemoLearners() {
 
 function formatLearnerDetailValue(key, value) {
   if (value === null || value === undefined) return "";
+  if (key === 'programTags' && Array.isArray(value)) return value.map(id => LL.programDefinitions.find(program => program.id === id)?.label || id).join(', ');
   if (key === 'sf10Email') return sf10EmailDetails(value).join(' · ') || 'No email details recorded';
   if (key === "gradesByTerm" && typeof value === "string") {
     try {
@@ -908,7 +1027,7 @@ export function buildLearnerDetailSections(learner = {}) {
 }
 
 export function learnerDetailLabel(key) {
-  return LEARNER_DETAIL_LABELS[key] || humanizeHeader(key)
+  return LEARNER_DETAIL_LABELS[key] || LL.fieldDefinitions.find(field => field.id === key)?.label || humanizeHeader(key)
     .replace(/\bBosy\b/gi, "BOSY")
     .replace(/\bMosy\b/gi, "MOSY")
     .replace(/\bEosy\b/gi, "EOSY")
@@ -1086,7 +1205,7 @@ export function renderLearnersTable(items) {
       <td>${escapeHtml(l.gradeLevel)} - ${escapeHtml(l.section)}</td>
       <td>${escapeHtml(l.gender || "—")}</td>
       <td>${escapeHtml(sentenceCaseName(l.guardian)) || "—"}</td>
-      <td>${programBadges(l)}</td>
+      <td>${programBadges(l, LL.programDefinitions)}</td>
       <td>${escapeHtml(formatAppDate(l.dateAdded))}</td>
       <td>
         <div class="row-actions">
@@ -1465,6 +1584,7 @@ export async function openEditModal(learnerId) {
     if (input) input.value = learner[field] || "";
   });
   await renderExtraFieldInputs(learner.extra || {});
+  renderConfiguredProgramInputs(learner);
   await updateSubjectInputVisibility(LL.sectionSchoolYear, true);
   await cardFieldsRequest;
   if (profileAccessRequestId !== learnerProfileAccessRequestId) return;
@@ -1690,6 +1810,7 @@ export async function handleLearnerFormSubmit(e) {
     anecdotalRecords: getLearnerFieldValue("f_anecdotalRecords").trim(),
     ...collectLearnerCardFields(form),
     extra: collectExtraFieldValues(),
+    programTags: collectConfiguredProgramTags(),
     };
     Object.assign(learner, applyAutomaticFinalGrades(learner, selectedGrade));
     learner = applyLearnerProfileAccessToPayload(learner);
@@ -1820,7 +1941,7 @@ export function ensureMathInputs() {
   const formGrid = document.querySelector("#learnerForm .field-grid");
   if (!formGrid) return;
   const options = `<option value="">Level</option><option>Not Proficient</option><option>Low Proficient</option><option>Nearly-Proficient</option><option>Proficient</option><option>Highly-Proficient</option>`;
-  formGrid.insertAdjacentHTML("beforeend", `<div class="field span-2 math-input-group"><label>Math profile <small id="mathReferenceHint">Available for Grades 1-6 · select a grade to show RMA</small></label><div class="math-reference" id="rmaFields"><strong>RMA</strong><div class="math-inputs"><label>BOSY<select id="f_bosyRMA">${options}</select></label><label>MOSY<select id="f_mosyRMA">${options}</select></label><label>EOSY<select id="f_eosyRMA">${options}</select></label></div></div></div>`);
+  formGrid.insertAdjacentHTML("beforeend", `<div class="field span-2 math-input-group"><label>Math profile <small id="mathReferenceHint">Select a grade to show RMA</small></label><div class="math-reference" id="rmaFields"><strong>RMA</strong><div class="math-inputs"><label>BOSY<select id="f_bosyRMA">${options}</select></label><label>MOSY<select id="f_mosyRMA">${options}</select></label><label>EOSY<select id="f_eosyRMA">${options}</select></label></div></div></div>`);
 }
 
 export function ensureSubjectInputs() {
@@ -2069,22 +2190,23 @@ export async function updateSubjectInputVisibility(schoolYear = getSelectedSchoo
 export function updateReadingReferenceVisibility() {
   const grade = document.getElementById("f_gradeLevel").value;
   const isKinder = /^Kinder$/i.test(grade);
-  const isCrla = /^Grade [1-3]$/.test(grade);
+  const instrument = readingInstrumentForGrade(grade);
+  const isCrla = instrument === 'CRLA';
   const crla = document.getElementById("crlaReadingFields");
   const philIri = document.getElementById("philIriReadingFields");
   const hint = document.getElementById("readingReferenceHint");
   const rma = document.getElementById("rmaFields");
   const mathHint = document.getElementById("mathReferenceHint");
   if (!crla || !philIri) return;
-  crla.hidden = isKinder || !isCrla;
-  philIri.hidden = isKinder || !grade || isCrla;
+  crla.hidden = !isCrla;
+  philIri.hidden = instrument !== 'Phil-IRI';
   const hiddenGroup = isCrla ? philIri : crla;
   if (hiddenGroup) hiddenGroup.querySelectorAll("select").forEach((select) => { select.value = ""; });
   if (rma) {
-    rma.hidden = isKinder || !/^Grade [1-6]$/.test(grade);
+    rma.hidden = assessmentGradeNumber(grade) === null;
     if (rma.hidden) rma.querySelectorAll("select").forEach((select) => { select.value = ""; });
   }
-  if (mathHint) mathHint.textContent = /^Grade [1-6]$/.test(grade) ? "RMA reference · BOSY, MOSY, and EOSY are optional" : "Available for Grades 1-6 · select a grade to show RMA";
+  if (mathHint) mathHint.textContent = assessmentGradeNumber(grade) !== null ? "RMA reference · BOSY, MOSY, and EOSY are optional" : isKinder ? "Not applicable for Kinder" : "Select a grade to show RMA";
   hint.textContent = isKinder ? "Not applicable for Kinder" : !grade ? "Select a grade to show the appropriate reference" : (isCrla ? "CRLA reference · BOSY, MOSY, and EOSY are optional" : "Phil-IRI reference · BOSY, MOSY, and EOSY are optional");
 }
 

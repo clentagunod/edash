@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { fsGetCurrentSchoolYear } from '../lib/firestore-api';
 import { getPerformanceConfig, savePerformanceConfig } from '../lib/performance-indicators-api';
+import { APP_CONFIG } from '../lib/app-config';
 import {
   emptyPerformanceConfig, formatPerformanceRate, formatPerformanceVariance, MAX_PERFORMANCE_COUNT,
   normalizePerformanceYear, PERFORMANCE_INDICATORS, PERFORMANCE_WINDOW_OPTIONS, performanceLabels,
-  performanceRate, performanceVariance, performanceYear, validatePerformanceConfig,
+  performanceIndicatorsForSchool, performanceRate, performanceVariance, performanceYear, validatePerformanceConfig,
   type PerformanceConfig, type PerformanceEntry, type PerformanceIndicatorId, type PerformanceWindow,
 } from '../lib/performance-indicators';
 import {
@@ -42,7 +43,8 @@ export default function PerformanceIndicatorsPanel() {
   const dirty = !!saved && JSON.stringify(saved) !== JSON.stringify(draft);
   const years = Object.keys(draft.configurations).sort().reverse();
   const entries = draft.configurations[selectedYear]?.indicators || {};
-  const availableIndicators = PERFORMANCE_INDICATORS.filter(item => !entries[item.id]);
+  const indicators = performanceIndicatorsForSchool(APP_CONFIG.schoolType);
+  const availableIndicators = indicators.filter(item => !entries[item.id]);
   const selectedAddIndicator = availableIndicators.some(item => item.id === addIndicator) ? addIndicator : availableIndicators[0]?.id;
 
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -130,8 +132,8 @@ export default function PerformanceIndicatorsPanel() {
         <div className="pi-actions">
           <input ref={fileInput} type="file" accept=".xlsx,.xls,.csv,.tsv,.ods" hidden aria-label="Import performance indicator file" onChange={event => void importFile(event.target.files?.[0])} />
           <button className="btn btn-primary" type="button" disabled={busy || !currentYear} onClick={() => fileInput.current?.click()}>{busy ? 'Please wait…' : 'Import from Excel / CSV'}</button>
-          <button className="btn btn-secondary" type="button" disabled={busy || !currentYear} onClick={() => downloadCsv(performanceCsv(undefined, currentYear), 'performance-indicators-template.csv')}>CSV template</button>
-          <button className="btn btn-secondary" type="button" disabled={busy || !years.length} onClick={() => downloadCsv(performanceCsv(draft), 'performance-indicators-draft.csv')}>Export draft</button>
+          <button className="btn btn-secondary" type="button" disabled={busy || !currentYear} onClick={() => downloadCsv(performanceCsv(undefined, currentYear, APP_CONFIG.schoolType), 'performance-indicators-template.csv')}>CSV template</button>
+          <button className="btn btn-secondary" type="button" disabled={busy || !years.length} onClick={() => downloadCsv(performanceCsv(draft, currentYear, APP_CONFIG.schoolType), 'performance-indicators-draft.csv')}>Export draft</button>
         </div>
       </div>
       {!currentYear && <p className="pi-message">Configure the current school year in School structure to add years or import data.</p>}
@@ -155,8 +157,8 @@ export default function PerformanceIndicatorsPanel() {
           {years.length ? <>
             <div className="pi-editor-toolbar"><label className="pi-field"><span>School year to edit</span><select value={selectedYear} onChange={event => setSelectedYear(event.target.value)}>{years.map(year => <option key={year}>{year}</option>)}</select></label><button type="button" className="btn btn-secondary pi-remove" onClick={removeYear}>Remove school year</button></div>
             <div className="pi-editor-list">
-              {PERFORMANCE_INDICATORS.filter(item => entries[item.id]).map(item => {
-                const entry = entries[item.id]!, defaults = performanceLabels(item.id, selectedYear);
+              {indicators.filter(item => entries[item.id]).map(item => {
+                const entry = entries[item.id]!, defaults = performanceLabels(item.id, selectedYear, APP_CONFIG.schoolType);
                 const rate = performanceRate(entry), variance = performanceVariance(draft, selectedYear, item.id);
                 return <article className="pi-editor-card" key={`${selectedYear}/${item.id}`}>
                   <div className="pi-editor-heading"><h3>{item.label}</h3><button className="pi-text-button pi-remove" type="button" aria-label={`Remove ${item.label} from ${selectedYear}`} onClick={() => { const indicators = { ...entries }; delete indicators[item.id]; update({ ...draft, configurations: { ...draft.configurations, [selectedYear]: { indicators } } }); }}>Remove</button></div>

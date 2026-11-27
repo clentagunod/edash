@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { schoolRegistrationApi, type RegistrationReply } from '../lib/school-registration-api';
+import { SCHOOL_TYPES, SCHOOL_TYPE_LABELS } from '../../shared/school-type.mjs';
 import '../styles/pages/school-registration.css';
 
 interface FieldProps {
@@ -145,6 +146,12 @@ export default function SchoolRegistrationPage() {
               <Field name="name" label="Official school name" required maxLength={120} autoComplete="organization" defaultValue={invitation.schoolName} />
               <Field name="officialSchoolId" label="DepEd school ID" required maxLength={30} defaultValue={invitation.schoolId} hint="Your official school ID; your E-Dash workspace ID is assigned by our team." />
               <Field name="nickname" label="School short name" required maxLength={64} hint="For example, San Roque ES." />
+              <div className="enrollment-field"><label htmlFor="schoolType">School type <span aria-hidden="true">*</span></label>
+                <select id="schoolType" name="schoolType" required defaultValue="">
+                  <option value="" disabled>Choose a school type</option>
+                  {SCHOOL_TYPES.map(type => <option key={type} value={type}>{SCHOOL_TYPE_LABELS[type]}</option>)}
+                </select>
+              </div>
               <Field name="projectName" label="Workspace / project name" maxLength={120} hint="Optional name beside your school logo." />
               <Field name="tagline" label="School tagline" maxLength={240} />
               <Field name="motto" label="School motto" maxLength={240} />

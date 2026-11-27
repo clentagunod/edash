@@ -12,6 +12,9 @@ import { compareProfileLearners, formatLearnerName, formatProfileLearnerName } f
 import { initProfileSortControls } from './profile-list-sorting';
 import { matchesProfileSection, updateProfileSectionFilter } from './profile-section-filter';
 import { createProfileEditor } from './profile-editor';
+import { assessmentGrades, assessmentGradeNumber } from './assessment-grades';
+import { readingProfileInstrument } from './profile-editing';
+import { schoolGradeLevels } from '../../shared/school-type.mjs';
 
 export let readingProfiles = [];
 export let readingPage = 1;
@@ -29,7 +32,14 @@ const readingEditor = createProfileEditor({
 
 export function readingClassificationOptions(grade = "") {
   const normalizedGrade = normalizeProfileGrade(grade);
-  if (!normalizedGrade) return [...new Set([...CRLA_CATEGORIES, ...PHIL_IRI_CATEGORIES].map(({ label }) => label))];
+  if (!normalizedGrade) {
+    const grades = APP_CONFIG.gradeLevels || schoolGradeLevels(APP_CONFIG.schoolType);
+    const categories = [
+      ...(assessmentGrades(grades, 'CRLA').length ? CRLA_CATEGORIES : []),
+      ...(assessmentGrades(grades, 'Phil-IRI').length ? PHIL_IRI_CATEGORIES : []),
+    ];
+    return [...new Set(categories.map(({ label }) => label))];
+  }
   const isCrla = ["grade1", "grade2", "grade3"].includes(normalizedGrade);
   return isCrla
     ? CRLA_CATEGORIES.map(({ label }) => label)
@@ -93,7 +103,7 @@ export async function loadReadingProfiles(schoolYear, preserveEdit = false) {
     const summary = document.getElementById("readingSummary");
     if (summary) summary.innerHTML = "";
     if (body) {
-      body.innerHTML = `<tr><td colspan="7" class="state-row error">${escapeHtml(error.message || "Unable to load reading profiles.")}<br><small>Add the CRLA and Phil-IRI BOSY/MOSY/EOSY columns to the selected Learners school-year tab.</small></td></tr>`;
+      body.innerHTML = `<tr><td colspan="7" class="state-row error">${escapeHtml(error.message || "Unable to load reading profiles.")}</td></tr>`;
     }
     if (preserveEdit) throw error;
   }
@@ -122,24 +132,32 @@ export function compareReadingProfiles(first, second) {
 }
 
 export function renderReadingCharts(records = []) {
-  const crlaRecords = records.filter((record) => ["grade1", "grade2", "grade3"].includes(normalizeProfileGrade(record?.gradeLevel)));
-  const philIriRecords = records.filter((record) => ["grade4", "grade5", "grade6"].includes(normalizeProfileGrade(record?.gradeLevel)));
-  renderProfileDistributionCharts(
+  const grades = APP_CONFIG.gradeLevels || schoolGradeLevels(APP_CONFIG.schoolType);
+  const crlaGrades = assessmentGrades(grades, 'CRLA');
+  const philIriGrades = assessmentGrades(grades, 'Phil-IRI');
+  const includesGrade = (supported, record) => supported.some(grade => normalizeProfileGrade(grade) === normalizeProfileGrade(record?.gradeLevel));
+  const crlaRecords = records.filter((record) => includesGrade(crlaGrades, record));
+  const philIriRecords = records.filter((record) => includesGrade(philIriGrades, record));
+  const crlaChart = document.getElementById('readingProfileCharts');
+  if (crlaChart) crlaChart.hidden = !crlaGrades.length;
+  const philIriChart = document.getElementById('readingProfileChartsPhilIri');
+  if (philIriChart) philIriChart.hidden = !philIriGrades.length;
+  if (crlaGrades.length) renderProfileDistributionCharts(
     "readingProfileCharts",
     crlaRecords,
     "CRLA",
     CRLA_CATEGORIES,
-    ["Grade 1", "Grade 2", "Grade 3"],
-    ["Grade 1", "Grade 2", "Grade 3"],
+    crlaGrades,
+    crlaGrades,
     "Reading",
   );
-  renderProfileDistributionCharts(
+  if (philIriGrades.length) renderProfileDistributionCharts(
     "readingProfileChartsPhilIri",
     philIriRecords,
     "Phil-IRI",
     PHIL_IRI_CATEGORIES,
-    ["Grade 4", "Grade 5", "Grade 6"],
-    ["Grade 4", "Grade 5", "Grade 6"],
+    philIriGrades,
+    philIriGrades,
     "Reading",
   );
 }
@@ -159,11 +177,12 @@ export function renderReadingSummary(records = []) {
   const summary = document.getElementById("readingSummary");
   if (!summary) return;
   const crla = records.filter((record) => String(record?.reference || "").toUpperCase() === "CRLA").length;
-  const philIri = records.filter((record) => String(record?.reference || "").toUpperCase() === "PHILIRI").length;
+  const philIri = records.filter((record) => String(record?.reference || "").toUpperCase().replace(/[^A-Z]/g, '') === "PHILIRI").length;
+  const hasCrla = assessmentGrades(APP_CONFIG.gradeLevels || schoolGradeLevels(APP_CONFIG.schoolType), 'CRLA').length > 0;
   const changed = records.filter((record) => String(record?.change || "").toLowerCase() !== "no change recorded").length;
   summary.innerHTML = `
     <div class="stat-pill"><strong>${records.length.toLocaleString()}</strong>Learners tracked</div>
-    <div class="stat-pill"><strong>${crla.toLocaleString()}</strong>CRLA</div>
+    ${hasCrla ? `<div class="stat-pill"><strong>${crla.toLocaleString()}</strong>CRLA</div>` : ''}
     <div class="stat-pill"><strong>${philIri.toLocaleString()}</strong>Phil-IRI</div>
     <div class="stat-pill"><strong>${changed.toLocaleString()}</strong>Profile changes</div>`;
 }
@@ -171,7 +190,8 @@ export function renderReadingSummary(records = []) {
 export function readingMeasure(record, stage) {
   const value = record?.[stage] == null ? "" : String(record[stage]).trim();
   const storedReference = String(record?.reference || '').trim();
-  const reference = storedReference || (["grade1", "grade2", "grade3"].includes(normalizeProfileGrade(record?.gradeLevel)) ? 'CRLA' : 'Phil-IRI');
+  const reference = (assessmentGradeNumber(record?.gradeLevel) ?? 0) >= 7
+    ? 'Phil-IRI' : storedReference || readingProfileInstrument(record);
   const isCrla = reference.toUpperCase() === 'CRLA';
   const editor = readingEditor.cell(record, `${stage}${isCrla ? 'CRLA' : 'PhilIRI'}`, value, {
     choices: (isCrla ? CRLA_CATEGORIES : PHIL_IRI_CATEGORIES).map(({ label }) => label),

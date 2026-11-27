@@ -4,6 +4,7 @@ import { DEFAULT_GRADE_TERMS_SETTINGS } from "./grading-config";
 import { normalizeRecordDocumentPreferences } from './record-document-preferences';
 import { normalizeSignatureLibrary } from './printable-signatures';
 import { normalizeAssetReference } from '../../shared/asset-reference.mjs';
+import { normalizeSchoolType, schoolGradeLevels } from '../../shared/school-type.mjs';
 
 import userPreferenceDefaults from "../../shared/user-preferences.json";
 
@@ -27,6 +28,8 @@ export const APP_CONFIG = Object.freeze({
   // still supported when a different local filename or remote asset is needed.
   maintenanceAnimationUrl: env.VITE_MAINTENANCE_ANIMATION_URL || LOCAL_MAINTENANCE_ANIMATION_URL,
   schoolId: activeSchool.id,
+  schoolType: normalizeSchoolType(activeSchool.schoolType),
+  gradeLevels: Object.freeze(schoolGradeLevels(activeSchool.schoolType)),
   firebase: activeSchool.firebaseConfig,
   // Set this after deploying apps-script/AuditLog.gs as a Web App.
   auditLogApiUrl: activeSchool.auditLogApiUrl,
@@ -46,7 +49,7 @@ export const APP_CONFIG = Object.freeze({
       printableSignatures: Object.freeze(normalizeSignatureLibrary()),
       cardPrintingPreferences: Object.freeze({
         activeTemplate: "sf9",
-        gradeTemplates: Object.freeze({ kinder: "sf9", grade1: "sf9", grade2: "sf9", grade3: "sf9", grade4: "sf9", grade5: "sf9", grade6: "sf9" }),
+        gradeTemplates: Object.freeze(Object.fromEntries(schoolGradeLevels(activeSchool.schoolType).map(grade => [grade.toLowerCase().replace(/\s/g, ''), 'sf9']))),
         attendanceMonths: Object.freeze(["Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar", "Apr"]),
         attendanceRows: Object.freeze([{ id: "classDays", label: "Total Classes" }, { id: "daysPresent", label: "Present" }, { id: "daysAbsent", label: "Absent" }]),
       }),

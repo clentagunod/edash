@@ -6,6 +6,8 @@ const { onSchedule } = require("firebase-functions/v2/scheduler");
 
 initializeApp();
 
+
+
 const MAX_USER_IDS = 1000;
 
 function isAuthPermissionError(error) {

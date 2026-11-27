@@ -14,7 +14,7 @@ vi.mock('./firestore-api', () => ({ fsGetReportsData: vi.fn(), fsSubscribeLearne
 vi.mock('./graph-enhancements', () => ({ initGraphEnhancements: vi.fn() }));
 
 import { renderDonut } from './reports';
-import reportsMarkup from '../pages/markup/reports.html?raw';
+import reportsMarkup from '../pages/markup/reports.htm?raw';
 
 const overlapping = {
   totalLearners: 100, notTaggedCount: 10,

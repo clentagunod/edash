@@ -745,7 +745,7 @@ describe('learner import metadata', () => {
     const { LPSCache } = await import('./cache');
     LPSCache.clear();
     const collectionSpy = vi.spyOn(mockDb, 'collection').mockReturnValue({
-      doc: () => ({ collection: () => ({ get: async () => ({ docs: [{
+      doc: () => ({ get: async () => ({ exists: false }), collection: () => ({ get: async () => ({ docs: [{
         id: '123456789012',
         data: () => ({ firstName: 'Alex', __studentImportId: 'source-enrollment-import', __attendanceImportId: 'source-attendance-import', customField: 'keep', extra: { otherField: 'keep too' } }),
       }] }) }) }),

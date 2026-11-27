@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import * as XLSX from 'xlsx';
 import { parseStudentFile } from './parser';
-import { normalizeBirthDate, scanStudentTable } from './normalize';
-import { matchHeader } from './schema';
+import { inspectStudentColumns, normalizeBirthDate, scanStudentTable } from './normalize';
+import type { LearnerFieldDefinition, ProgramDefinition } from '../school-structure-config';
+import { matchHeader, normalizeGrade } from './schema';
 import { studentTemplate } from './download';
 import { type Cell, type ImportOptions, type Table } from './types';
 
@@ -14,7 +15,65 @@ const table = (rows: Cell[][]): Table => ({ name: 'Students', rows, merges: [], 
 const textBuffer = (text: string) => new TextEncoder().encode(text).buffer;
 const simpleRows: Cell[][] = [['LRN', 'Name', 'Sex (M/F)', 'Birth date'], ['123456789012', 'DELA CRUZ, JUAN, SANTOS', 'M', '06/15/2014']];
 
+describe('school-configured import mapping', () => {
+  const learnerFields: LearnerFieldDefinition[] = [
+    { id: 'custom_transport', label: 'Transport', type: 'select', options: ['Bus', 'Walk'], active: true, required: true },
+    { id: 'custom_distance', label: 'Distance', type: 'number', options: [], active: true, required: false },
+  ];
+  const programs: ProgramDefinition[] = [{ id: 'program_scholarship', label: 'Scholarship', active: true }];
+
+  it('discovers unfamiliar headers and maps identity plus custom fields without retaining ignored columns', () => {
+    const input = table([['Reference', 'Given', 'Family', 'Travel', 'Unused'], ['123456789012', 'Juan', 'Cruz', 'walk', 'discard']]);
+    expect(inspectStudentColumns(input).map(column => column.label)).toEqual(['Reference', 'Given', 'Family', 'Travel', 'Unused']);
+    const scan = scanStudentTable(input, { ...options, learnerFields, columnMappings: { Reference: 'learnerId', Given: 'firstName', Family: 'lastName', Travel: 'extra.custom_transport', Unused: '' } });
+    expect(scan.errors).toEqual([]);
+    expect(scan.students[0]).toMatchObject({ learnerId: '123456789012', firstName: 'Juan', extra: { custom_transport: 'Walk' } });
+    expect(scan.students[0]).not.toHaveProperty('Unused');
+  });
+
+  it('validates custom field choices, numbers and required values', () => {
+    const input = table([['LRN', 'Name', 'Transport', 'Distance'], ['123456789012', 'Cruz, Juan', 'Car', 'far'], ['123456789013', 'Cruz, Ana', '', 2]]);
+    const scan = scanStudentTable(input, { ...options, learnerFields });
+    expect(scan.students).toEqual([]);
+    expect(scan.errors.map(error => error.message).join(' ')).toContain('Expected Bus, Walk');
+    expect(scan.errors.map(error => error.message).join(' ')).toContain('Expected a finite number');
+    expect(scan.errors.map(error => error.message).join(' ')).toContain('Transport is required');
+  });
+
+  it('supports explicit program decisions and round-trips configured nested fields through normalized JSON', () => {
+    const scan = scanStudentTable(table([['LRN', 'Name', 'Transport', 'Scholarship'], ['123456789012', 'Cruz, Juan', 'Bus', 'Yes']]), { ...options, learnerFields, programs });
+    expect(scan.errors).toEqual([]);
+    expect(scan.students[0]).toMatchObject({ extra: { custom_transport: 'Bus' }, programTags: ['program_scholarship'], programTagUpdates: { program_scholarship: true } });
+    const parsed = parseStudentFile(textBuffer(JSON.stringify(scan.students)));
+    const roundTrip = scanStudentTable(parsed.tables[0], { ...options, learnerFields, programs });
+    expect(roundTrip.errors).toEqual([]);
+    expect(roundTrip.students[0].extra).toEqual({ custom_transport: 'Bus' });
+    expect(roundTrip.students[0].programTags).toEqual(['program_scholarship']);
+  });
+
+  it('rejects arbitrary destinations and keeps duplicate field protection for manual mappings', () => {
+    const input = table([['LRN', 'Name', 'Private'], ['123456789012', 'Cruz, Juan', 'secret']]);
+    expect(() => scanStudentTable(input, { ...options, columnMappings: { Private: '__studentImportId' } })).toThrow('Unsupported destination');
+    const scan = scanStudentTable(input, { ...options, columnMappings: { Private: 'learnerId' } });
+    expect(scan.errors.some(error => error.message.includes('More than one column'))).toBe(true);
+  });
+});
+
 describe('student import label detection and normalization', () => {
+  it.each(['Grade 7', 'Grade 8', 'Grade 9', 'Grade 10', 'Grade 11', 'Grade 12'])('imports learners into configured secondary placement %s', grade => {
+    const scan = scanStudentTable(table(simpleRows), { ...options, gradeLevel: grade, sections: [{ gradeLevel: grade, section: options.section }] });
+    expect(scan.errors).toEqual([]);
+    expect(scan.students[0].gradeLevel).toBe(grade);
+  });
+
+  it('recognizes secondary grade aliases and rejects unsupported grade numbers', () => {
+    expect(normalizeGrade('G10')).toBe('Grade 10');
+    expect(normalizeGrade(12)).toBe('Grade 12');
+    expect(normalizeGrade('Grade 13')).toBe('');
+    expect(studentTemplate(options.schoolYear, '', '', 'JHS')[0].gradeLevel).toBe('Grade 7');
+    expect(studentTemplate(options.schoolYear, '', '', 'SHS')[0].gradeLevel).toBe('Grade 11');
+  });
+
   it('finds the header after a title and flattens SF1 merged parent/child headers', () => {
     const input = table([
       ['School Form 1'], [], [], [],
@@ -46,10 +105,139 @@ describe('student import label detection and normalization', () => {
   });
 
   it('does not confuse parent names, religion, or mother tongue language with student fields', () => {
-    expect(matchHeader("Father's Name (Last Name, First Name, Middle Name)")).toBeUndefined();
+    expect(matchHeader("Father's Name (Last Name, First Name, Middle Name)")).toBe('guardian');
     expect(matchHeader('Religion')).toBeUndefined();
     expect(matchHeader('MOTHER TONGUE (Grade 1 to 3 Only)')).toBeUndefined();
     expect(matchHeader('Student LRN')).toBe('learnerId');
+  });
+
+  it.each([
+    'Guardian', 'Guardian name', 'Parent', 'Parent name', 'NAME OF GUARDIAN', 'Name of Parent',
+    'Guardian full name', 'Full name of parent', 'Parent / Guardian', 'Parent or Guardian Name',
+    'Name of Parent/Guardian', 'Guardian / Parent Name', "Parent's Name", 'Guardian’s Name',
+    'parent_name', '  pArEnT   nAmE  ', 'Legal guardian name', 'Guardian Name (Last, First)',
+  ])('imports %s as the learner guardian name', label => {
+    const scan = scanStudentTable(table([
+      ['LRN', 'Name', label],
+      ['123456789012', 'Cruz, Juan', '  MARIA   CRUZ  '],
+    ]), options);
+    expect(scan.errors).toEqual([]);
+    expect(scan.mappings).toContainEqual({ column: 2, label: label.trim().replace(/\s+/g, ' '), field: 'guardian' });
+    expect(scan.students[0]).toMatchObject({ firstName: 'Juan', lastName: 'Cruz', guardian: 'Maria Cruz' });
+  });
+
+  it.each([['Parent', 'Name'], ['Guardian', 'Full Name']])('imports merged %s / %s headings with their parent context', (parent, child) => {
+    const input = table([
+      ['LRN', 'Name', parent, null],
+      [null, null, child, 'Relationship'],
+      ['123456789012', 'Cruz, Juan', 'MARIA CRUZ', 'Mother'],
+    ]);
+    input.merges = [
+      { s: { r: 0, c: 0 }, e: { r: 1, c: 0 } },
+      { s: { r: 0, c: 1 }, e: { r: 1, c: 1 } },
+      { s: { r: 0, c: 2 }, e: { r: 0, c: 3 } },
+    ];
+    const scan = scanStudentTable(input, options);
+    expect(scan.errors).toEqual([]);
+    expect(scan.headerEnd).toBe(2);
+    expect(scan.mappings).toContainEqual({ column: 2, label: `${parent} / ${child}`, field: 'guardian' });
+    expect(scan.ignored).toContain(`${parent} / Relationship`);
+    expect(scan.students[0]).toMatchObject({ firstName: 'Juan', guardian: 'Maria Cruz' });
+  });
+
+  it.each([
+    'Guardian relationship', 'Relationship to guardian', 'Guardian address', 'Parent address',
+    'Guardian contact number', 'Parent phone number', 'Contact number of parent or guardian',
+    'Student name', 'Learner name', "Mother's Name", "Mother's Maiden Name", "Father's contact number",
+    'Father relationship', 'Father address',
+  ])('does not treat %s as a guardian name column', label => {
+    expect(matchHeader(label)).not.toBe('guardian');
+  });
+
+  it('uses the father name when there is no guardian column and ignores the mother name', () => {
+    const scan = scanStudentTable(table([
+      ['LRN', 'Name', "Father's Name", "Mother's Name"],
+      ['123456789012', 'Cruz, Juan', 'PEDRO CRUZ', 'MARIA CRUZ'],
+    ]), options);
+    expect(scan.errors).toEqual([]);
+    expect(scan.ignored).toContain("Mother's Name");
+    expect(scan.students[0]).toMatchObject({ firstName: 'Juan', lastName: 'Cruz', guardian: 'Pedro Cruz' });
+    expect(scan.students[0]).not.toHaveProperty('fatherName');
+  });
+
+  it.each([
+    'Father', 'Father Name', "Father's Name", 'Father’s Full Name', 'Name of Father',
+    'Full Name of Father', "Parents Father's Name", 'Parent Father Name',
+  ])('imports %s as a fallback guardian source', label => {
+    const scan = scanStudentTable(table([
+      ['LRN', 'Name', label],
+      ['123456789012', 'Cruz, Juan', 'PEDRO CRUZ'],
+    ]), options);
+    expect(scan.errors).toEqual([]);
+    expect(scan.mappings).toContainEqual({ column: 2, label, field: 'guardian', guardianSource: 'father' });
+    expect(scan.students[0]).toMatchObject({ firstName: 'Juan', lastName: 'Cruz', guardian: 'Pedro Cruz' });
+    expect(scan.students[0]).not.toHaveProperty('fatherName');
+  });
+
+  it.each(['before', 'after'])('keeps an explicit guardian when the father column appears %s it', order => {
+    const source = order === 'before'
+      ? [["Father's Name", 'Guardian'], ['PEDRO CRUZ', 'LINA REYES']]
+      : [['Guardian', "Father's Name"], ['LINA REYES', 'PEDRO CRUZ']];
+    const scan = scanStudentTable(table([
+      ['LRN', 'Name', ...source[0]],
+      ['123456789012', 'Cruz, Juan', ...source[1]],
+    ]), options);
+    expect(scan.errors).toEqual([]);
+    expect(scan.students[0].guardian).toBe('Lina Reyes');
+  });
+
+  it.each(['', '   ', null, 'N/A', 'None', 'not available', '-'])('uses the father name for unavailable guardian value %s', guardian => {
+    const scan = scanStudentTable(table([
+      ['LRN', 'Name', 'Guardian', "Father's Name"],
+      ['123456789012', 'Cruz, Juan', guardian, 'PEDRO CRUZ'],
+    ]), options);
+    expect(scan.errors).toEqual([]);
+    expect(scan.students[0].guardian).toBe('Pedro Cruz');
+  });
+
+  it.each(['', null, 'N/A'])('keeps N/A when both guardian and father name are unavailable (%s)', father => {
+    const scan = scanStudentTable(table([
+      ['LRN', 'Name', 'Guardian', "Father's Name"],
+      ['123456789012', 'Cruz, Juan', 'N/A', father],
+    ]), options);
+    expect(scan.errors).toEqual([]);
+    expect(scan.students[0].guardian).toBe('N/A');
+  });
+
+  it('validates father spreadsheet errors only when the fallback is used', () => {
+    const input = table([
+      ['LRN', 'Name', "Father's Name", 'Guardian'],
+      ['123456789012', 'Cruz, Juan', '#VALUE!', 'LINA REYES'],
+    ]);
+    input.errors = [{ row: 2, column: 2, message: 'Spreadsheet error at C2.' }];
+    const explicitGuardian = scanStudentTable(input, options);
+    expect(explicitGuardian.errors).toEqual([]);
+    expect(explicitGuardian.students[0].guardian).toBe('Lina Reyes');
+    input.rows[1][3] = '';
+    const fatherFallback = scanStudentTable(input, options);
+    expect(fatherFallback.students).toEqual([]);
+    expect(fatherFallback.errors).toContainEqual({ row: 2, message: "Father's Name: Spreadsheet error at C2." });
+  });
+
+  it('blocks duplicate father-name aliases instead of choosing a fallback silently', () => {
+    const scan = scanStudentTable(table([
+      ['LRN', 'Name', "Father's Name", 'Name of Father'],
+      ['123456789012', 'Cruz, Juan', 'PEDRO CRUZ', 'MARIO CRUZ'],
+    ]), options);
+    expect(scan.errors).toContainEqual(expect.objectContaining({ message: expect.stringContaining('More than one column maps to') }));
+  });
+
+  it('blocks conflicting guardian aliases instead of choosing a parent silently', () => {
+    const scan = scanStudentTable(table([
+      ['LRN', 'Name', 'Guardian', 'Parent name'],
+      ['123456789012', 'Cruz, Juan', 'MARIA CRUZ', 'PEDRO CRUZ'],
+    ]), options);
+    expect(scan.errors).toContainEqual(expect.objectContaining({ message: expect.stringContaining('More than one column maps to guardian') }));
   });
 
   it('excludes SF1 totals, the remarks legend, and signatures after the student table', () => {
@@ -250,6 +438,49 @@ describe('date formats', () => {
 });
 
 describe('file content parsing', () => {
+  it('imports the father fallback from an SF1 workbook with merged parent and guardian headings', () => {
+    const sheet = XLSX.utils.aoa_to_sheet([
+      ['School Form 1'],
+      ['LRN', 'NAME (Last Name, First Name, Middle Name)', 'PARENTS', null, 'GUARDIAN (if Not Parent)', null],
+      [null, null, "Father's Name (Last Name, First Name, Middle Name)", "Mother's Maiden Name", 'Name', 'Relationship'],
+      ['123456789012', 'CRUZ, JUAN', 'CRUZ, PEDRO', 'SANTOS, MARIA', null, null],
+      ['123456789013', 'CRUZ, ANA', 'CRUZ, MARIO', 'SANTOS, MARIA', 'LINA REYES', 'Aunt'],
+      ['123456789014', 'CRUZ, BEN', 'CRUZ, ROBERTO', 'SANTOS, MARIA', 'N/A', null],
+    ]);
+    sheet['!merges'] = [
+      { s: { r: 1, c: 0 }, e: { r: 2, c: 0 } },
+      { s: { r: 1, c: 1 }, e: { r: 2, c: 1 } },
+      { s: { r: 1, c: 2 }, e: { r: 1, c: 3 } },
+      { s: { r: 1, c: 4 }, e: { r: 1, c: 5 } },
+    ];
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, sheet, 'SF1');
+    const parsed = parseStudentFile(XLSX.write(workbook, { type: 'array', bookType: 'xlsx' }));
+    const scan = scanStudentTable(parsed.tables[0], options);
+    expect(scan.errors).toEqual([]);
+    expect([scan.headerRow, scan.headerEnd]).toEqual([2, 3]);
+    expect(scan.students.map(student => [student.firstName, student.guardian])).toEqual([
+      ['Juan', 'Cruz, Pedro'], ['Ana', 'Lina Reyes'], ['Ben', 'Cruz, Roberto'],
+    ]);
+    expect(scan.mappings).toContainEqual(expect.objectContaining({ column: 2, field: 'guardian', guardianSource: 'father' }));
+    expect(scan.ignored).toEqual(expect.arrayContaining(["PARENTS / Mother's Maiden Name", 'GUARDIAN (if Not Parent) / Relationship']));
+    for (const student of scan.students) {
+      expect(student).not.toHaveProperty('fatherName');
+      expect(student).not.toHaveProperty('motherName');
+      expect(student).not.toHaveProperty('guardianSource');
+    }
+  });
+
+  it.each([
+    ['CSV', 'LRN,First name,Last name,Parent\n123456789012,Juan,Cruz,MARIA CRUZ'],
+    ['JSON', JSON.stringify([{ LRN: '123456789012', 'First name': 'Juan', 'Last name': 'Cruz', 'Name of Guardian': 'MARIA CRUZ' }])],
+  ])('imports guardian aliases from %s file contents', (_format, contents) => {
+    const parsed = parseStudentFile(textBuffer(contents));
+    const scan = scanStudentTable(parsed.tables[0], options);
+    expect(scan.errors).toEqual([]);
+    expect(scan.students[0]).toMatchObject({ learnerId: '123456789012', firstName: 'Juan', guardian: 'Maria Cruz' });
+  });
+
   it.each([',', ';', '\t', '|'])('reads delimited data using %s separators', delimiter => {
     const parsed = parseStudentFile(textBuffer(`LRN${delimiter}First name${delimiter}Last name\n012345678901${delimiter}Juan${delimiter}Cruz`));
     expect(scanStudentTable(parsed.tables[0], options).students[0]).toMatchObject({ learnerId: '012345678901', firstName: 'Juan' });

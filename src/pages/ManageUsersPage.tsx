@@ -1,7 +1,7 @@
 import LegacyPage from './LegacyPage';
 import '../styles/pages/manage-users.css';
 import '../styles/components/student-card-template.css';
-import html from './markup/manage-users.html?raw';
+import html from './markup/manage-users.htm?raw';
 import { requireAuth } from '../lib/auth';
 import { initManageUsers } from '../lib/manage-users';
 import { initAdminOptions } from '../lib/admin-options';
@@ -15,6 +15,7 @@ import SignatureLibraryPanel from '../components/SignatureLibraryPanel';
 import { isSchoolAdmin } from '../lib/app-config';
 import ParentPortalLinkPanel from '../components/ParentPortalLinkPanel';
 import PerformanceIndicatorsPanel from '../components/PerformanceIndicatorsPanel';
+import SchoolStructureWorkspace from '../components/SchoolStructureWorkspace';
 
 export default function ManageUsersPage() {
   const [ready, setReady] = useState(false);
@@ -23,7 +24,7 @@ export default function ManageUsersPage() {
       html={html}
       title="Admin Console"
       portalSelector="#adminCardTemplateChooser"
-      children={<><AdminCardTemplateChooser />{ready && <><CertificatePreferencesPortal /><RecordPreferencesPortal /><SignatureLibraryPortal /><ParentPortalLinkPortal /><PerformanceIndicatorsPortal /></>}</>}
+      children={<><AdminCardTemplateChooser />{ready && <><SchoolStructurePortal /><CertificatePreferencesPortal /><RecordPreferencesPortal /><SignatureLibraryPortal /><ParentPortalLinkPortal /><PerformanceIndicatorsPortal /></>}</>}
       onMount={async () => {
         await requireAuth();
         setReady(isSchoolAdmin());
@@ -31,6 +32,11 @@ export default function ManageUsersPage() {
       }}
     />
   );
+}
+
+function SchoolStructurePortal() {
+  const target = document.getElementById('adminSchoolStructureRoot');
+  return target ? createPortal(<SchoolStructureWorkspace />, target) : null;
 }
 
 function PerformanceIndicatorsPortal() {

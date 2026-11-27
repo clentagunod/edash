@@ -18,7 +18,7 @@ vi.mock('../lib/firestore-api', () => ({
   fsGetSections: vi.fn(),
 }));
 vi.mock('../lib/app-config', () => ({
-  APP_CONFIG: { branding: { schoolName: 'Sample School', schoolLogoUrl: '/sample-logo.png' } },
+  APP_CONFIG: { schoolType: 'ES', gradeLevels: ['Kinder', 'Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6'], branding: { schoolName: 'Sample School', schoolLogoUrl: '/sample-logo.png' } },
   appBrandAssetUrl: (url: string) => url,
 }));
 
@@ -76,14 +76,17 @@ describe('Admin Card Preferences template preview', () => {
 
 describe('Card print studio', () => {
   it.each([
-    { roundType: 'nearest_integer', incomplete: false, terms: ['91', '90', '91'], final: '91', average: '91' },
-    { roundType: 'none', incomplete: false, terms: ['90.5', '90', '90.5'], final: '90.33', average: '90.17' },
-    { roundType: 'nearest_integer', incomplete: true, terms: ['91', '90', ''], final: '', average: '' },
-  ])('applies $roundType to MAPEH term averages across preview, export and print (incomplete: $incomplete)', async ({ roundType, incomplete, terms, final, average }) => {
+    { grade: 'Grade 4', roundType: 'nearest_integer', incomplete: false, terms: ['91', '90', '91'], final: '91', average: '91' },
+    { grade: 'Grade 4', roundType: 'none', incomplete: false, terms: ['90.5', '90', '90.5'], final: '90.33', average: '90.17' },
+    { grade: 'Grade 4', roundType: 'nearest_integer', incomplete: true, terms: ['91', '90', ''], final: '', average: '' },
+    { grade: 'Grade 7', roundType: 'nearest_integer', incomplete: false, terms: ['91', '90', '91'], final: '91', average: '91' },
+    { grade: 'Grade 7', roundType: 'none', incomplete: false, terms: ['90.5', '90', '90.5'], final: '90.33', average: '90.17' },
+    { grade: 'Grade 7', roundType: 'nearest_integer', incomplete: true, terms: ['91', '90', ''], final: '', average: '' },
+  ])('applies $roundType to $grade MAPEH averages across preview, export and print (incomplete: $incomplete)', async ({ grade, roundType, incomplete, terms, final, average }) => {
     Object.defineProperty(window, 'matchMedia', { configurable: true, value: vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })) });
     vi.mocked(firestore.fsGetSchoolYears).mockResolvedValue([{ schoolYear: '2026-2027', isCurrent: true }] as never);
     vi.mocked(firestore.fsGetLearners).mockResolvedValue([{
-      learnerId: '123', firstName: 'Alex', lastName: 'Reyes', gradeLevel: 'Grade 4',
+      learnerId: '123', firstName: 'Alex', lastName: 'Reyes', gradeLevel: grade,
       gradesByTerm: {
         quarter1: { math: '90', musicAndArts: '90', physicalEducationAndHealth: '91' },
         quarter2: { math: '90', musicAndArts: '90', physicalEducationAndHealth: '90' },
@@ -92,7 +95,7 @@ describe('Card print studio', () => {
     }] as never);
     vi.mocked(firestore.fsGetSections).mockResolvedValue([]);
     vi.mocked(firestore.fsGetGradeSubjectAssignments).mockResolvedValue({
-      grades: { 'Grade 4': { configured: true, subjectIds: ['math', 'musicAndArts', 'physicalEducationAndHealth'] } },
+      grades: { [grade]: { configured: true, subjectIds: ['math', 'musicAndArts', 'physicalEducationAndHealth'] } },
       subjects: [],
     } as never);
     vi.mocked(firestore.fsGetGradeLevelGradingConfigurations).mockResolvedValue({ gradeLevels: {} } as never);

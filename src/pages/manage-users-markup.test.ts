@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import markup from './markup/manage-users.html?raw';
+import markup from './markup/manage-users.htm?raw';
 
 describe('Admin Console collapsible sections', () => {
+  it('keeps academic controls inside School Structure beside the new workspace mount', () => {
+    const document = new DOMParser().parseFromString(markup, 'text/html');
+    const structure = document.querySelector('#adminStructurePanel')!;
+    const academic = structure.querySelector('#adminAcademicConfiguration')!;
+    expect(structure.querySelector('#adminSchoolStructureRoot')).not.toBeNull();
+    expect(academic.querySelector('#adminYearSelect')).not.toBeNull();
+    expect(academic.querySelector('#adminGradeConfiguration')).not.toBeNull();
+    expect(academic.querySelector('#adminCurriculumConfiguration')).not.toBeNull();
+    expect(academic.querySelector('#adminPrintablesPanel')).toBeNull();
+    expect(structure.querySelector('#adminPrintablesPanel')).toBeNull();
+  });
   it('provides a linked Certificates Preferences tab and React panel mount', () => {
     const document = new DOMParser().parseFromString(markup, 'text/html');
     const tab = document.querySelector('#adminCertificatePreferencesTab')!;

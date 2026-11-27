@@ -1,3 +1,5 @@
+import { normalizeSchoolType } from '../../shared/school-type.mjs';
+
 /** Workbook-compatible definitions. Counts are stored; rates are always derived. */
 export const PERFORMANCE_WINDOW_OPTIONS = [3, 5, 6, 9] as const;
 export type PerformanceWindow = typeof PERFORMANCE_WINDOW_OPTIONS[number];
@@ -16,6 +18,10 @@ export const PERFORMANCE_INDICATORS = [
   { id: 'kinderIntake', label: 'Kinder Intake Rate', lowerIsBetter: false },
 ] as const;
 export type PerformanceIndicatorId = typeof PERFORMANCE_INDICATORS[number]['id'];
+/** Keep the complete catalog for validation and historical exports. */
+export function performanceIndicatorsForSchool(schoolType: unknown = 'ES') {
+  return PERFORMANCE_INDICATORS.filter(item => normalizeSchoolType(schoolType) === 'ES' || item.id !== 'kinderIntake');
+}
 export interface PerformanceEntry {
   numerator: number | null;
   denominator: number | null;
@@ -42,10 +48,25 @@ export function normalizePerformanceYear(value: unknown): string | null {
   return `${match[1]}-${match[2]}`;
 }
 export function performanceYear(start: number) { return `${start}-${start + 1}`; }
-export function performanceLabels(id: PerformanceIndicatorId, year: string): [string, string] {
+export function performanceLabels(id: PerformanceIndicatorId, year: string, schoolType: unknown = 'ES'): [string, string] {
   const start = Number(year.slice(0, 4));
   const previous = performanceYear(start - 1), cohort = performanceYear(start - 6);
   const enrollment = `Enrollment School Year ${year}`;
+  // Secondary schools may report different education levels and populations.
+  // Ask for those definitions instead of applying the elementary workbook's
+  // six-year cohort, grade ranges, assessment dates or school-age population.
+  if (normalizeSchoolType(schoolType) !== 'ES') {
+    switch (id) {
+      case 'graduation': return [`Graduates School Year ${year} (specify graduating level)`, `${enrollment} (same graduating level)`];
+      case 'completion': return [`Completers School Year ${year} (specify education level)`, 'Original cohort enrollment (specify entry grade and school year)'];
+      case 'promotion': return [`Promoted learners School Year ${year} (specify grades)`, `${enrollment} (same grades)`];
+      case 'survival': return [`${enrollment} (specify final grade)`, 'Original cohort enrollment (specify entry grade and school year)'];
+      case 'retention': return [`${enrollment} (specify continuing grades)`, `Enrollment School Year ${previous} (corresponding prior grades)`];
+      case 'participation': return [`${enrollment} (specify age group and area)`, 'Population in the same age group and area (specify ages)'];
+      case 'enrollment': return [`${enrollment} (specify population and reference date)`, 'Corresponding population (specify area, age group and reference date)'];
+      case 'transition': return [`${enrollment} (specify entry grade)`, `Enrollment School Year ${previous} (corresponding feeder grade)`];
+    }
+  }
   switch (id) {
     case 'graduation': return [`Graduates School Year ${year} (Grade 6)`, `${enrollment} (Grade 6)`];
     case 'completion': return [`Graduates School Year ${year} (Grade 6)`, `Enrollment School Year ${cohort} (Kindergarten)`];

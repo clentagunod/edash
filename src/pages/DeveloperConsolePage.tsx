@@ -4,6 +4,7 @@ import { requireAuth } from '../lib/auth';
 import { isDeveloper } from '../lib/app-config';
 import { auth } from '../lib/firebase';
 import { getStoredSchool } from '../lib/school-registry';
+import { normalizeSchoolType, SCHOOL_TYPES, SCHOOL_TYPE_LABELS } from '../../shared/school-type.mjs';
 import { appPageHref, renderShell } from '../lib/shell';
 import {
   developerConsoleListSchools, developerConsoleListUsers, developerConsoleSetDeveloperRole,
@@ -234,6 +235,10 @@ function SchoolInformationEditor({ school, onDirty, onBusy, onSaved }: {
       <legend>Registration and availability</legend>
       <div className="developer-field-grid">
         <label className="developer-field"><span>Registry ID</span><input value={draft.id} readOnly /><small>The school’s permanent registry key.</small></label>
+        <label className="developer-field"><span>School type</span><select name="schoolType" value={normalizeSchoolType(draft.schoolType) || ''} onChange={event => updateField('schoolType', event.target.value)} required>
+          {!normalizeSchoolType(draft.schoolType) && <option value="">Choose a supported school type</option>}
+          {SCHOOL_TYPES.map(type => <option key={type} value={type}>{SCHOOL_TYPE_LABELS[type]}</option>)}
+        </select><small>Determines the grade levels and default curriculum for this school.</small></label>
         <label className="developer-check"><input type="checkbox" checked={draft.enabled} onChange={event => updateField('enabled', event.target.checked)} /><span><strong>School enabled</strong><small>Allow this school to appear in school selection.</small></span></label>
         <label className="developer-check"><input type="checkbox" checked={draft.canUseEduAI === true} onChange={event => updateField('canUseEduAI', event.target.checked)} /><span><strong>Enable EduAI</strong><small>Make EduAI available to this school.</small></span></label>
       </div>

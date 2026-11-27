@@ -25,7 +25,7 @@ vi.mock('./school-year', () => ({ initYearSwitcher: vi.fn() }));
 vi.mock('./graph-enhancements', () => ({ initGraphEnhancements: vi.fn() }));
 
 import { renderDashboardSummary, renderStatCards, renderVisitorDashboardSummary, visitorFallbackSummary } from './dashboard';
-import dashboardMarkup from '../pages/markup/dashboard.html?raw';
+import dashboardMarkup from '../pages/markup/dashboard.htm?raw';
 
 const labels = (id: string) => [...document.querySelectorAll(`#${id} .stat-card .label`)].map(label => label.textContent);
 const card = (label: string) => [...document.querySelectorAll('.stat-card')]

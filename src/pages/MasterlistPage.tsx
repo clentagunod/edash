@@ -1,5 +1,5 @@
 import LegacyPage from './LegacyPage';
-import html from './markup/masterlist.html?raw';
+import html from './markup/masterlist.htm?raw';
 import { requireAuth } from '../lib/auth';
 import { initLearnerListPage, refreshLearnersFromLive } from '../lib/learner-list';
 import { useState } from 'react';

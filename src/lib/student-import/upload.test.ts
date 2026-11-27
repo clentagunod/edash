@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { inspectStudentTargets, StudentUploadError, uploadStudents, type StudentImportStore } from './upload';
+import { parseStudentFile } from './parser';
+import { scanStudentTable } from './normalize';
 import type { StudentRecord } from './types';
 
 const year = '2026-2027';
@@ -32,6 +34,16 @@ function createStore() {
 }
 
 describe('student upload', () => {
+  it('merges only supplied custom fields and program decisions without persisting import helpers', async () => {
+    const { store, documents } = createStore();
+    documents.set('learners/123456789012', { ...student(), extra: { custom_keep: 'Saved', custom_transport: 'Bus' }, programTags: ['program_keep', 'program_remove'] });
+    await uploadStudents(store, year, [{ ...student(), extra: { custom_transport: 'Walk' }, programTags: ['program_add'], programTagUpdates: { program_add: true, program_remove: false } }], 'merge');
+    const saved = documents.get('learners/123456789012')!;
+    expect(saved.extra).toEqual({ custom_keep: 'Saved', custom_transport: 'Walk' });
+    expect(saved.programTags).toEqual(['program_keep', 'program_add']);
+    expect(saved).not.toHaveProperty('programTagUpdates');
+  });
+
   it('checks existing and archived LRNs before review', async () => {
     const { store, documents } = createStore();
     documents.set('learners/123456789012', student());
@@ -77,6 +89,27 @@ describe('student upload', () => {
     documents.set('learners/123456789012', { ...student(), guardian: 'N/A', contact: 'N/A' });
     await uploadStudents(store, year, [{ ...student(), guardian: 'Maria Cruz', contact: '09123456789' }], 'merge');
     expect(documents.get('learners/123456789012')).toMatchObject({ guardian: 'Maria Cruz', contact: '09123456789' });
+  });
+
+  it.each(['Parent', "Father's Name", "Parents / Father's Name"])('saves %s imports for new and existing learners while preserving names for blank cells', async label => {
+    const { store, documents } = createStore();
+    documents.set('learners/123456789012', { ...student(), guardian: 'Previous Guardian' });
+    documents.set('learners/123456789013', { ...student(1), guardian: 'Existing Guardian' });
+    const source = JSON.stringify([
+      { LRN: '123456789012', Name: 'Cruz, Juan', [label]: 'MARIA CRUZ' },
+      { LRN: '123456789013', Name: 'Cruz, Ana', [label]: '' },
+      { LRN: '123456789014', Name: 'Santos, Jose', [label]: 'PEDRO SANTOS' },
+    ]);
+    const parsed = parseStudentFile(new TextEncoder().encode(source).buffer);
+    const scan = scanStudentTable(parsed.tables[0], {
+      schoolYear: year, gradeLevel: 'Grade 6', section: 'POMELO', dateOrder: 'mdy', headerRows: 0,
+      sections: [{ gradeLevel: 'Grade 6', section: 'POMELO' }],
+    });
+    expect(scan.errors).toEqual([]);
+    expect(await uploadStudents(store, year, scan.students, 'merge')).toMatchObject({ created: 1, updated: 2 });
+    expect(documents.get('learners/123456789012')?.guardian).toBe('Maria Cruz');
+    expect(documents.get('learners/123456789013')?.guardian).toBe('Existing Guardian');
+    expect(documents.get('learners/123456789014')?.guardian).toBe('Pedro Santos');
   });
 
   it('rechecks duplicates inside transactions to handle records created after preview', async () => {

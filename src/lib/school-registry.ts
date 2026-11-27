@@ -1,4 +1,5 @@
 import { normalizeAssetReference } from '../../shared/asset-reference.mjs';
+import { normalizeSchoolType } from '../../shared/school-type.mjs';
 
 declare const firebase: any;
 
@@ -37,6 +38,8 @@ export interface SchoolRegistration {
   enabled: boolean;
   name: string;
   nickname: string;
+  /** Educational levels offered; absent legacy values are treated as ES. */
+  schoolType?: string;
   projectName?: string;
   tagline?: string;
   colorGradientTag?: string;
@@ -106,6 +109,7 @@ const registryBootstrapSchool: RegisteredSchool = Object.freeze({
   enabled: true,
   name: "E-Dash",
   nickname: "E-Dash",
+  schoolType: "ES",
   logoUrl: "/assets/edash/edash.png",
   videoUrl: "",
   firebaseConfig: registryFirebaseConfig,
@@ -136,6 +140,7 @@ export function isRegisteredSchool(value: unknown): value is RegisteredSchool {
     school.name.length <= 120 &&
     typeof school.nickname === "string" &&
     school.nickname.length <= 64 &&
+    normalizeSchoolType(school.schoolType) !== null &&
     (school.projectName === undefined || (typeof school.projectName === "string" && school.projectName.length <= 120)) &&
     (school.tagline === undefined || (typeof school.tagline === "string" && school.tagline.length <= 240)) &&
     (school.colorGradientTag === undefined ||
@@ -176,6 +181,7 @@ export function sameSchoolRegistration(left: RegisteredSchool, right: Registered
   return (
     left.id === right.id &&
     left.enabled === right.enabled &&
+    normalizeSchoolType(left.schoolType) === normalizeSchoolType(right.schoolType) &&
     left.name === right.name &&
     left.nickname === right.nickname &&
     left.tagline === right.tagline &&
@@ -206,6 +212,10 @@ function sameJsonValue(left: unknown, right: unknown): boolean {
     );
 }
 
+function normalizedSchool(school: RegisteredSchool): RegisteredSchool {
+  return { ...school, schoolType: normalizeSchoolType(school.schoolType)! };
+}
+
 export function getActiveSchool(): RegisteredSchool {
   if (!configIsUsable(registryFirebaseConfig)) {
     throw new Error("Central E-Dash registry Firebase configuration is missing. Configure VITE_REGISTRY_FIREBASE_* before starting the app.");
@@ -214,7 +224,7 @@ export function getActiveSchool(): RegisteredSchool {
   if (parentSchool) return parentSchool;
   try {
     const saved = JSON.parse(localStorage.getItem(ACTIVE_SCHOOL_KEY) || "null");
-    if (isRegisteredSchool(saved)) return saved;
+    if (isRegisteredSchool(saved)) return normalizedSchool(saved);
     if (saved !== null) localStorage.removeItem(ACTIVE_SCHOOL_KEY);
   } catch {
     localStorage.removeItem(ACTIVE_SCHOOL_KEY);
@@ -227,7 +237,7 @@ export function getStoredSchool(): RegisteredSchool | null {
   if (parentSchool) return parentSchool;
   try {
     const saved = JSON.parse(localStorage.getItem(ACTIVE_SCHOOL_KEY) || "null");
-    if (isRegisteredSchool(saved)) return saved;
+    if (isRegisteredSchool(saved)) return normalizedSchool(saved);
     if (saved !== null) localStorage.removeItem(ACTIVE_SCHOOL_KEY);
     return null;
   } catch {
@@ -242,18 +252,18 @@ function getParentPortalSchool(): RegisteredSchool | null {
   if (!match) return null;
   try {
     const saved = JSON.parse(sessionStorage.getItem(PARENT_PORTAL_SCHOOL_KEY) || 'null');
-    return isRegisteredSchool(saved) && saved.id === decodeURIComponent(match[1]) ? saved : null;
+    return isRegisteredSchool(saved) && saved.id === decodeURIComponent(match[1]) ? normalizedSchool(saved) : null;
   } catch { return null; }
 }
 
 export function storeParentPortalSchool(school: RegisteredSchool): void {
   if (!isRegisteredSchool(school)) throw new Error('The school link has invalid registration settings.');
-  sessionStorage.setItem(PARENT_PORTAL_SCHOOL_KEY, JSON.stringify(school));
+  sessionStorage.setItem(PARENT_PORTAL_SCHOOL_KEY, JSON.stringify(normalizedSchool(school)));
 }
 
 export function storeActiveSchool(school: RegisteredSchool): void {
   if (!isRegisteredSchool(school)) throw new Error("The selected school has invalid registration settings.");
-  localStorage.setItem(ACTIVE_SCHOOL_KEY, JSON.stringify(school));
+  localStorage.setItem(ACTIVE_SCHOOL_KEY, JSON.stringify(normalizedSchool(school)));
 }
 
 export function clearStoredSchool(): void {
@@ -284,7 +294,7 @@ export async function getRegisteredSchools(): Promise<RegisteredSchool[]> {
     if (schools.some((school: unknown) => !isRegisteredSchool(school))) {
       throw new Error("The central school directory contains an incomplete or invalid school registration.");
     }
-    cachedSchools = schools as RegisteredSchool[];
+    cachedSchools = (schools as RegisteredSchool[]).map(normalizedSchool);
     cacheExpiresAt = Date.now() + REGISTRY_CACHE_TTL_MS;
     return cachedSchools;
   })();
@@ -306,8 +316,9 @@ export async function getRegisteredSchool(schoolId: string): Promise<RegisteredS
     const snapshot = await getCentralRegistryFirestore().collection('schools').doc(schoolId).get();
     const school = snapshot.exists ? { ...snapshot.data(), id: snapshot.id } : null;
     if (school && !isRegisteredSchool(school)) throw new Error('This school registration is unavailable or incomplete.');
-    schoolCache.set(schoolId, { school, expiresAt: Date.now() + REGISTRY_CACHE_TTL_MS });
-    return school as RegisteredSchool | null;
+    const normalized = school ? normalizedSchool(school as RegisteredSchool) : null;
+    schoolCache.set(schoolId, { school: normalized, expiresAt: Date.now() + REGISTRY_CACHE_TTL_MS });
+    return normalized;
   })();
   schoolReads.set(schoolId, read);
   try { return await read; } finally { schoolReads.delete(schoolId); }

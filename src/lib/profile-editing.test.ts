@@ -46,6 +46,14 @@ describe('profile value validation', () => {
     expect(() => validateProfileValue(assessmentEdit('math', 'gradeLevel', 'Grade 6'), {})).toThrow('valid assessment field');
     expect(() => validateProfileValue(assessmentEdit('math', 'eosyRMA', 'Low Emerging'), {})).toThrow('valid assessment classification');
   });
+
+  it.each([7, 8, 9, 10, 11, 12])('requires Phil-IRI in Grade %s even when a legacy CRLA value exists', grade => {
+    const learner = { gradeLevel: `Grade ${grade}`, bosyCRLA: 'Developing' };
+    expect(readingProfileInstrument(learner)).toBe('Phil-IRI');
+    expect(validateProfileValue(assessmentEdit('reading', 'mosyPhilIRI', 'Instructional'), learner)).toBe('Instructional');
+    expect(() => validateProfileValue(assessmentEdit('reading', 'mosyCRLA', 'Developing'), learner)).toThrow('valid assessment field');
+    expect(validateProfileValue(assessmentEdit('math', 'eosyRMA', 'Proficient'), learner)).toBe('Proficient');
+  });
 });
 
 describe('profile stored values', () => {

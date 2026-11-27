@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+vi.mock('./school-structure-store', () => ({ getSchoolStructureConfig: vi.fn(async () => ({ learnerFields: [], programs: [] })) }));
 
 const mockAuth = {
   currentUser: null,
@@ -44,7 +45,14 @@ const {
   wireGuardianContactFields,
   wireModal,
   updateLearnerProfileAccessControls,
+  updateReadingReferenceVisibility,
+  renderExtraFieldInputs,
+  collectExtraFieldValues,
+  renderConfiguredProgramInputs,
+  collectConfiguredProgramTags,
+  updateConfiguredProgramFilter,
 } = await import('./learner-list');
+const structureStore = await import('./school-structure-store');
 const { showToast } = await import('./shell');
 const { fsCanonicalLearner_ } = await import('./firestore-api');
 const firestoreApi = await import('./firestore-api');
@@ -53,7 +61,75 @@ const cardPreferences = { attendanceMonths: ['Aug', 'Sep'], attendanceRows: [{ i
 const { ensureAnecdotalRecordsInput, organizeLearnerForm } = await import('./learner-form-layout');
 const { openArchiveEditor } = await import('./archive-editor');
 const { LPSApi } = await import('./sheets-api');
-const learnerPageMarkup = import.meta.glob('../pages/markup/{masterlist,program-*}.html', { eager: true, query: '?raw', import: 'default' }) as Record<string, string>;
+const learnerPageMarkup = import.meta.glob('../pages/markup/{masterlist,program-*}.htm', { eager: true, query: '?raw', import: 'default' }) as Record<string, string>;
+
+describe('secondary learner assessment fields', () => {
+  afterEach(() => { document.body.innerHTML = ''; });
+  it.each([7, 8, 9, 10, 11, 12])('shows Phil-IRI and RMA for Grade %s and clears the hidden CRLA selection', grade => {
+    document.body.innerHTML = `<select id="f_gradeLevel"><option>Grade ${grade}</option></select>
+      <div id="crlaReadingFields"><select><option>Developing</option><option value=""></option></select></div>
+      <div id="philIriReadingFields"><select><option>Instructional</option><option value=""></option></select></div>
+      <div id="rmaFields"><select><option>Proficient</option><option value=""></option></select></div>
+      <small id="readingReferenceHint"></small><small id="mathReferenceHint"></small>`;
+    updateReadingReferenceVisibility();
+    expect(document.getElementById('crlaReadingFields')?.hidden).toBe(true);
+    expect(document.querySelector<HTMLSelectElement>('#crlaReadingFields select')?.value).toBe('');
+    expect(document.getElementById('philIriReadingFields')?.hidden).toBe(false);
+    expect(document.querySelector<HTMLSelectElement>('#philIriReadingFields select')?.value).toBe('Instructional');
+    expect(document.getElementById('rmaFields')?.hidden).toBe(false);
+    expect(document.querySelector<HTMLSelectElement>('#rmaFields select')?.value).toBe('Proficient');
+    expect(document.getElementById('readingReferenceHint')?.textContent).toContain('Phil-IRI');
+    expect(document.getElementById('mathReferenceHint')?.textContent).toContain('RMA reference');
+  });
+});
+
+describe('school-configured learner fields and programs', () => {
+  let previousState: Record<string, unknown>;
+  beforeEach(() => {
+    previousState = { fieldDefinitions: LL.fieldDefinitions, programDefinitions: LL.programDefinitions,
+      configurationError: LL.configurationError, extraFieldHeaders: LL.extraFieldHeaders, editingLearnerOriginal: LL.editingLearnerOriginal };
+    LL.configurationError = '';
+    LL.editingLearnerOriginal = { extra: { oldField: 'Keep me', custom_retired: 'Historical' }, programTags: ['program_retired'] };
+    document.body.innerHTML = '<form id="learnerForm"><div class="checkbox-grid"><label><input type="checkbox" id="f_is4Ps" /></label></div><div id="extraFieldsContainer"></div></form><select id="programFilter"><option value="">All programs</option><option value="4Ps">4Ps</option></select>';
+  });
+  afterEach(() => { Object.assign(LL, previousState); vi.restoreAllMocks(); document.body.innerHTML = ''; });
+  it('renders typed required fields even when the school has no learner rows yet', async () => {
+    vi.mocked(structureStore.getSchoolStructureConfig).mockResolvedValueOnce({ learnerFields: [
+      { id: 'custom_distance', label: 'Distance', type: 'number', required: true, active: true, options: [] },
+      { id: 'custom_transport', label: 'Transport', type: 'select', required: false, active: true, options: ['Bus', 'Walk'] },
+      { id: 'custom_retired', label: 'Retired', type: 'text', required: false, active: false, options: [] },
+    ], programs: [] } as any);
+    await renderExtraFieldInputs({ custom_distance: 0, custom_transport: 'Bus', custom_retired: 'Historical' });
+    expect(document.querySelector<HTMLInputElement>('#extra_0')?.type).toBe('number');
+    expect(document.querySelector<HTMLInputElement>('#extra_0')?.required).toBe(true);
+    expect(document.querySelector<HTMLSelectElement>('#extra_1')?.value).toBe('Bus');
+    expect(document.body.textContent).not.toContain('Retired');
+    expect(collectExtraFieldValues()).toMatchObject({ custom_distance: 0, custom_transport: 'Bus', oldField: 'Keep me', custom_retired: 'Historical' });
+  });
+  it('does not allow failed metadata loading to wipe saved fields or memberships', async () => {
+    vi.mocked(structureStore.getSchoolStructureConfig).mockRejectedValueOnce(new Error('Connection unavailable'));
+    await renderExtraFieldInputs({ oldField: 'Keep me' });
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain('Connection unavailable');
+    expect(() => collectExtraFieldValues()).toThrow('Reopen');
+    expect(() => collectConfiguredProgramTags()).toThrow('Reopen');
+  });
+  it('adds custom tag controls and filters while preserving inactive memberships', () => {
+    LL.programDefinitions = [
+      { id: '4ps', label: '4Ps', active: false, legacyField: 'is4Ps' },
+      { id: 'program_bus', label: 'Bus <riders>', active: true },
+      { id: 'program_retired', label: 'Retired', active: false },
+    ];
+    renderConfiguredProgramInputs({ programTags: ['program_bus', 'program_retired'] });
+    expect(document.querySelector<HTMLInputElement>('#f_is4Ps')?.disabled).toBe(true);
+    expect(document.querySelectorAll('[data-program-id]')).toHaveLength(1);
+    expect(document.querySelector('[data-custom-programs]')?.textContent).toContain('Bus <riders>');
+    expect(collectConfiguredProgramTags()).toEqual(['program_retired', 'program_bus']);
+    updateConfiguredProgramFilter();
+    expect([...document.querySelectorAll<HTMLSelectElement>('#programFilter option')].map(option => option.value)).toEqual(['', '4Ps', 'program_bus', 'program_retired']);
+    expect(fsCanonicalLearner_({ programTags: ['program_bus', 'program_bus'] }).programTags).toEqual(['program_bus']);
+    expect(fsCanonicalLearner_({})).not.toHaveProperty('programTags');
+  });
+});
 
 describe('teacher profile access in existing learner forms', () => {
   let previousProfile: string | null;

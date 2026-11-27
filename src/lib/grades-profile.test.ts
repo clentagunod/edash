@@ -49,7 +49,7 @@ import {
 import { fsGetGradeLevelGradingConfigurations, fsGetGradeTermCount } from './firestore-api';
 import { getSelectedSchoolYear, initYearSwitcher } from './school-year';
 import { rememberFilterControls, restoreFilterControls } from './preference-runtime';
-import gradesMarkup from '../pages/markup/grades-profile.html?raw';
+import gradesMarkup from '../pages/markup/grades-profile.htm?raw';
 
 afterEach(() => {
   vi.restoreAllMocks();

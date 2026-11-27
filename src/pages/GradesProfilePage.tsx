@@ -1,5 +1,5 @@
 import LegacyPage from './LegacyPage';
-import html from './markup/grades-profile.html?raw';
+import html from './markup/grades-profile.htm?raw';
 import { requireAuth } from '../lib/auth';
 import { initGradesProfile } from '../lib/grades-profile';
 

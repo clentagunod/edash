@@ -1,5 +1,5 @@
 import LegacyPage from './LegacyPage';
-import html from './markup/dashboard.html?raw';
+import html from './markup/dashboard.htm?raw';
 import { requireAuth } from '../lib/auth';
 import { initDashboard, dashboardLearnerUnsubscribe, dashboardPublicStatsUnsubscribe, dashboardRecentLearnersUnsubscribe } from '../lib/dashboard';
 import DashboardModes from '../components/DashboardModes';

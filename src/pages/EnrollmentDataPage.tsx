@@ -1,5 +1,5 @@
 import LegacyPage from './LegacyPage';
-import html from './markup/enrollment-data.html?raw';
+import html from './markup/enrollment-data.htm?raw';
 import { requireAuth } from '../lib/auth';
 import { initEnrollmentData } from '../lib/enrollment-data';
 

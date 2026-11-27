@@ -2,7 +2,7 @@ import { useState } from 'react';
 import LegacyPage from './LegacyPage';
 import EduAiAssistant from '../components/EduAiAssistant';
 import '../styles/pages/eduai.css';
-import html from './markup/eduai.html?raw';
+import html from './markup/eduai.htm?raw';
 import { requireAuth } from '../lib/auth';
 import { renderShell } from '../lib/shell';
 

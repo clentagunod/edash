@@ -13,6 +13,8 @@ import { appThemeFromId, appThemeId, isAppTheme, isDarkAppTheme } from './themes
 import { mountGlobalSearch } from './global-search';
 import { applyUserPreferences } from './preference-runtime';
 import { setCachedProfilePhotoSource } from './profile-photo-cache';
+import { getSchoolStructureConfig } from './school-structure-store';
+import { initializeSchoolGradeOptions } from './school-grade-options';
 
 /**
  * ============================================================================
@@ -56,6 +58,14 @@ export const NAV_ITEMS = [
   { group: "Feedback", key: "trash", label: "Trash", icon: "trash", href: "trash.html" },
   { group: "Feedback", key: "feedback", label: "Feedback", icon: "message", href: "feedback.html" },
 ];
+
+function schoolProgramNavItems(programs) {
+  return (programs || []).filter(program => program.active && !program.legacyField).map(program => ({
+    group: 'Programs', key: `program-${program.id}`, label: program.label, icon: 'tag',
+    href: `program-custom/${encodeURIComponent(program.id)}`,
+    customColor: program.color || '#2563eb',
+  }));
+}
 
 function updateTestModeStamp() {
   if (document.body.classList.contains("maintenance-mode-active")) {
@@ -289,6 +299,7 @@ export function applySavedTheme() {
 }
 
 export function renderShell(activeKey, pageTitleForMobile) {
+  initializeSchoolGradeOptions(document, APP_CONFIG.gradeLevels);
   applySavedTheme();
   const activeSchool = getStoredSchool();
   const schoolLogoUrl = activeSchool?.logoUrl || APP_CONFIG.branding.schoolLogoUrl;
@@ -302,6 +313,8 @@ export function renderShell(activeKey, pageTitleForMobile) {
   const topbarMount = document.getElementById("topbarMount");
   const mainArea = document.querySelector(".main-area");
   if (!sidebarMount || !topbarMount || !mainArea) return;
+  document.body.dataset.activeNavKey = activeKey || '';
+  if (!isVisitorSession()) void getSchoolStructureConfig().then(config => setProgramBadgeDefinitions(config.programs)).catch(() => {});
   updateTestModeStamp();
   if (!testModeSubscriptionInitialized) {
     subscribeModeSettings(updateTestModeStamp);
@@ -325,6 +338,23 @@ export function renderShell(activeKey, pageTitleForMobile) {
     }
     return true;
   });
+  if (!isVisitorSession()) void getSchoolStructureConfig().then(config => {
+    setProgramBadgeDefinitions(config.programs);
+    const customItems = schoolProgramNavItems(config.programs);
+    const menu = sidebarMount.querySelector('#nav-category-programs');
+    if (!menu) return;
+    menu.querySelectorAll('[data-custom-program-nav]').forEach(item => item.remove());
+    const activeKey = document.body.dataset.activeNavKey || '';
+    for (const item of customItems) {
+      const link = document.createElement('a');
+      link.className = `nav-item nav-category-link ${item.key === activeKey ? 'is-active' : ''}`;
+      link.href = appPageHref(item.href);
+      link.dataset.customProgramNav = item.key;
+      link.style.setProperty('--program-accent', item.customColor);
+      link.innerHTML = `${Icon.tag}<span>${escapeHtml(item.label)}</span>`;
+      menu.appendChild(link);
+    }
+  }).catch(() => {});
   const renderNavLink = (item, extraClass = "") => `
     <a class="nav-item ${extraClass} ${item.key === activeKey ? "is-active" : ""}" href="${appPageHref(item.href)}">
       ${Icon[item.icon]}
@@ -697,7 +727,16 @@ export function escapeHtml(str) {
   return div.innerHTML;
 }
 
-export function programBadges(learner) {
+let programBadgeDefinitions = [];
+export function setProgramBadgeDefinitions(programs) {
+  programBadgeDefinitions = programs || [];
+  document.querySelectorAll('[data-program-badge]').forEach(badge => {
+    const program = programBadgeDefinitions.find(item => item.id === badge.dataset.programBadge);
+    if (program) badge.textContent = program.label;
+  });
+}
+
+export function programBadges(learner, definitions = programBadgeDefinitions) {
   const map = [
     ["is4Ps", "4Ps Beneficiary", "badge-4ps"],
     ["isIP", "IP Learner", "badge-ip"],
@@ -706,8 +745,10 @@ export function programBadges(learner) {
     ["isMuslim", "Muslim Learner", "badge-muslim"],
   ];
   const active = map.filter(([key]) => !!learner[key]);
-  if (active.length === 0) return `<span class="badge badge-neutral">Not Tagged</span>`;
-  return active.map(([, label, cls]) => `<span class="badge ${cls}">${label}</span>`).join(" ");
+  const tags = [...new Set(Array.isArray(learner.programTags) ? learner.programTags.filter(id => typeof id === 'string') : [])];
+  if (active.length === 0 && !tags.length) return `<span class="badge badge-neutral">Not Tagged</span>`;
+  return [...active.map(([key, label, cls]) => `<span class="badge ${cls}">${escapeHtml(definitions.find(program => program.legacyField === key)?.label || label)}</span>`),
+    ...tags.map(id => { const program = definitions.find(item => item.id === id); const color = program?.color || '#64748b'; return `<span class="badge badge-custom-program" data-program-badge="${escapeHtml(id).replace(/"/g, '&quot;')}" style="--program-tag-color:${color}">${escapeHtml(program?.label || id)}</span>`; })].join(" ");
 }
 
 export function ensureAccountModal() {

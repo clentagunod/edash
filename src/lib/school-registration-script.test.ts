@@ -161,6 +161,7 @@ describe('Google Sheets school onboarding', () => {
     const profile = JSON.parse(app.records('Registrations')[0].schoolProfileJson);
     expect(profile.schoolInfo).toMatchObject({ id: '001234', schoolAddr: fields.schoolAddr });
     expect(profile.schoolHead).toMatchObject({ name: fields.headName, position: fields.headPosition });
+    expect(profile.schoolType).toBe('ES');
     expect(profile).not.toHaveProperty('firebaseConfig');
     expect(profile).not.toHaveProperty('enabled');
   });
@@ -184,8 +185,21 @@ describe('Google Sheets school onboarding', () => {
       { ...payload, fields: { ...fields, driveLink: 'https://drive.google.com.attacker.com/drive/folders/a' } },
       { ...payload, fields: { ...fields, driveLink: 'https://drive.google.com/drive/folders/id/extra' } },
       { ...payload, fields: { ...fields, headEmail: 'invalid' } },
+      { ...payload, fields: { ...fields, schoolType: 'unknown' } },
+      { ...payload, fields: { ...fields, schoolType: 'IS' } },
     ]) expect(app.call('submitCompleteSchoolRegistration', invalid).status).toBe(400);
     expect(app.records('Registrations')).toHaveLength(0);
+  });
+
+  it('records the selected school type in its own column and profile JSON', () => {
+    const app = setup(); app.call('submitSchoolRegistration', initial); const token = app.invite();
+    const result = app.call('submitCompleteSchoolRegistration', {
+      token, fields: { ...fields, schoolType: 'JHS+SHS' }, driveSharingConfirmed: true, privacyAcknowledged: true,
+    });
+    expect(result.ok).toBe(true);
+    expect(app.records('Registrations')[0].schoolType).toBe('JHS_SHS');
+    expect(JSON.parse(app.records('Registrations')[0].schoolProfileJson).schoolType).toBe('JHS_SHS');
+    expect(app.sheets.get('Registrations').data[0].filter((header: string) => header === 'schoolType')).toHaveLength(1);
   });
 
   it('neutralizes spreadsheet formula injection and recovers a partially updated request', () => {

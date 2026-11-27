@@ -1,4 +1,4 @@
-import { BOOLEAN_FIELDS, cleanText, ENUM_FIELDS, GUARDIAN_CONTACT_FIELDS, headerKey, isUnavailableContact, matchHeader, nameCase, NAME_FIELDS, normalizeGrade, NUMERIC_FIELDS } from './schema';
+import { BOOLEAN_FIELDS, cleanText, ENUM_FIELDS, GUARDIAN_CONTACT_FIELDS, headerKey, IMPORT_FIELDS, isFatherNameHeader, isUnavailableContact, matchHeader, nameCase, NAME_FIELDS, normalizeGrade, NUMERIC_FIELDS } from './schema';
 import { normalizeNameSuffix, normalizeStudentName } from './names';
 import { type Cell, type ImportOptions, type Mapping, type ScanResult, type StudentRecord, type Table } from './types';
 
@@ -36,8 +36,21 @@ function headerAt(table: Table, row: number, column: number) {
   return { value: table.rows[merge?.s.r ?? row]?.[merge?.s.c ?? column], startColumn: merge?.s.c ?? column };
 }
 
-function mapColumns(table: Table, start: number, end: number): { mappings: Mapping[]; ignored: string[] } {
-  const mappings: Mapping[] = [], ignored: string[] = [];
+function configuredHeader(label: string, options: Partial<ImportOptions>): string | undefined {
+  if (Object.prototype.hasOwnProperty.call(options.columnMappings || {}, label)) return options.columnMappings![label] || undefined;
+  return matchHeader(label)
+    || options.learnerFields?.filter(field => field.active).find(field => [field.id, field.label, `extra.${field.id}`].some(value => headerKey(value) === headerKey(label)))?.id.replace(/^/, 'extra.')
+    || options.programs?.filter(program => program.active).find(program => [program.id, program.label, `program.${program.id}`].some(value => headerKey(value) === headerKey(label)))?.id.replace(/^/, 'program.');
+}
+
+function allowedField(field: string, options: Partial<ImportOptions>): boolean {
+  return IMPORT_FIELDS.has(field)
+    || !!options.learnerFields?.some(item => item.active && field === `extra.${item.id}`)
+    || !!options.programs?.some(item => item.active && field === `program.${item.id}`);
+}
+
+function mapColumns(table: Table, start: number, end: number, options: Partial<ImportOptions> = {}): { mappings: Mapping[]; ignored: string[]; columns: Mapping[] } {
+  const mappings: Mapping[] = [], ignored: string[] = [], columns: Mapping[] = [];
   const width = Math.max(...table.rows.slice(start, end + 1).map(row => row.length));
   for (let column = 0; column < width; column++) {
     const parts: string[] = [];
@@ -54,16 +67,21 @@ function mapColumns(table: Table, start: number, end: number): { mappings: Mappi
     if (!parts.length || leafStart !== column) continue;
     const label = parts.join(' / ');
     // Never match a child "Name" without its parent context.
-    const field = matchHeader(parts.join(' '));
-    if (field) mappings.push({ column, label, field });
+    const combinedLabel = parts.join(' ');
+    const field = configuredHeader(label, options) || (Object.prototype.hasOwnProperty.call(options.columnMappings || {}, label) ? undefined : configuredHeader(combinedLabel, options));
+    if (field && !allowedField(field, options)) throw new Error(`Unsupported destination for "${label}". Choose an active learner field.`);
+    const mapping: Mapping = { column, label, field: field || '', ...(!Object.prototype.hasOwnProperty.call(options.columnMappings || {}, label) && isFatherNameHeader(combinedLabel) ? { guardianSource: 'father' as const } : {}) };
+    columns.push(mapping);
+    if (field) mappings.push(mapping);
     else ignored.push(label);
   }
-  return { mappings, ignored };
+  return { mappings, ignored, columns };
 }
 
-function headerBounds(table: Table, depth: number): [number, number] {
+function headerBounds(table: Table, depth: number, options: Partial<ImportOptions> = {}): [number, number] {
   if (!Number.isInteger(depth) || depth < 0 || depth > 5) throw new Error('Header depth must be Auto or 1–5 rows.');
-  const candidates = table.rows.flatMap((row, index) => row.some(cell => matchHeader(cell) === 'learnerId') ? [index] : []);
+  const mappedIdentityRoots = Object.entries(options.columnMappings || {}).filter(([, field]) => field === 'learnerId').map(([label]) => headerKey(label.split(' / ')[0]));
+  const candidates = table.rows.flatMap((row, index) => row.some(cell => configuredHeader(cleanText(cell), options) === 'learnerId' || mappedIdentityRoots.includes(headerKey(cell))) ? [index] : []);
   if (!candidates.length) throw new Error('No LRN / Learner ID label found. Add a labelled header row or use Export template.');
   for (const start of candidates) {
     let end = start;
@@ -79,11 +97,23 @@ function headerBounds(table: Table, depth: number): [number, number] {
       }
     }
     if (end >= table.rows.length) continue;
-    const { mappings } = mapColumns(table, start, end);
+    const { mappings } = mapColumns(table, start, end, options);
     // An isolated LRN label in introductory notes is not a table header.
     if (mappings.some(mapping => mapping.field === 'learnerId') && mappings.some(mapping => ['name', 'firstName', 'lastName'].includes(mapping.field))) return [start, end];
   }
   throw new Error('The header must include LRN and learner name labels. Check the selected header depth or use Export template.');
+}
+
+/** Discover labels before validation so files with unfamiliar identity labels can be mapped. */
+export function inspectStudentColumns(table: Table, options: Partial<ImportOptions> = {}): Mapping[] {
+  let bounds: [number, number];
+  try { bounds = headerBounds(table, options.headerRows || 0, options); }
+  catch {
+    const start = table.rows.findIndex(row => row.some(cell => cleanText(cell)));
+    if (start < 0) return [];
+    bounds = [start, Math.min(table.rows.length - 1, start + Math.max(1, options.headerRows || 1) - 1)];
+  }
+  return mapColumns(table, ...bounds, options).columns;
 }
 
 function normalizeCell(field: string, value: Cell, options: ImportOptions, date1904: boolean, sourceLabel = ''): string | number | boolean {
@@ -102,7 +132,7 @@ function normalizeCell(field: string, value: Cell, options: ImportOptions, date1
   if (NAME_FIELDS.has(field)) return nameCase(value);
   if (field === 'gradeLevel') {
     const grade = normalizeGrade(value);
-    if (!grade) throw new Error('Use Kinder or Grade 1–6.');
+    if (!grade) throw new Error('Use Kinder or Grade 1–12.');
     return grade;
   }
   if (field === 'schoolYear') {
@@ -151,8 +181,8 @@ export function scanStudentTable(table: Table, options: ImportOptions): ScanResu
   const selectedGrade = normalizeGrade(options.gradeLevel);
   const target = options.sections.find(section => normalizeGrade(section.gradeLevel) === selectedGrade && section.section === options.section);
   if (!selectedGrade || !options.section || !target) throw new Error('Select a grade and section configured in the school structure for the target year.');
-  const [start, end] = headerBounds(table, options.headerRows);
-  const columns = mapColumns(table, start, end);
+  const [start, end] = headerBounds(table, options.headerRows, options);
+  const columns = mapColumns(table, start, end, options);
   // Placement is selected from the school structure, never taken from file cells.
   const placementFields = new Set(['gradeLevel', 'section']);
   const mappings = columns.mappings.filter(mapping => !placementFields.has(mapping.field));
@@ -160,14 +190,17 @@ export function scanStudentTable(table: Table, options: ImportOptions): ScanResu
   if (!mappings.some(mapping => mapping.field === 'learnerId') || !mappings.some(mapping => ['name', 'firstName', 'lastName'].includes(mapping.field))) {
     throw new Error('The header must include LRN and learner name labels. Use the header-depth option for multi-row tables.');
   }
-  const result: ScanResult = { headerRow: start + 1, headerEnd: end + 1, mappings, ignored, students: [], sourceRows: [], errors: [], warnings: [], skippedRows: 0 };
+  const result: ScanResult = { headerRow: start + 1, headerEnd: end + 1, mappings, ignored, columns: columns.columns, students: [], sourceRows: [], errors: [], warnings: [], skippedRows: 0 };
   const seen = new Set<string>();
-  const duplicateFields = mappings.filter((mapping, index) => mappings.findIndex(other => other.field === mapping.field) !== index);
+  const duplicateFields = mappings.filter((mapping, index) => mappings.findIndex(other => other.field === mapping.field && other.guardianSource === mapping.guardianSource) !== index);
   duplicateFields.forEach(mapping => result.errors.push({ row: start + 1, message: `More than one column maps to ${mapping.field}. Rename or remove the ambiguous column "${mapping.label}".` }));
   const now = new Date();
   const today = options.today || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const idColumn = mappings.find(mapping => mapping.field === 'learnerId')!.column;
   const nameColumns = mappings.filter(mapping => ['name', 'firstName', 'lastName'].includes(mapping.field));
+  const primaryMappings = mappings.filter(mapping => mapping.guardianSource !== 'father');
+  const fatherMappings = mappings.filter(mapping => mapping.guardianSource === 'father');
+  const guardianMapping = primaryMappings.find(mapping => mapping.field === 'guardian');
   const cellErrors = new Map(table.errors.map(error => [`${error.row}:${error.column}`, error]));
   let inFooter = false;
   for (let index = end + 1; index < table.rows.length; index++) {
@@ -187,13 +220,47 @@ export function scanStudentTable(table: Table, options: ImportOptions): ScanResu
     if (!id && !names) { result.skippedRows++; continue; }
     const record: StudentRecord = {};
     const before = result.errors.length;
-    for (const mapping of mappings) {
+    // Use the father's name only when this row has no usable explicit guardian.
+    // Fallbacks run last so the result does not depend on spreadsheet column order.
+    const rowMappings = !guardianMapping || isUnavailableContact(row[guardianMapping.column])
+      ? [...primaryMappings, ...fatherMappings]
+      : primaryMappings;
+    for (const mapping of rowMappings) {
       const value = row[mapping.column];
       const error = cellErrors.get(`${rowNumber}:${mapping.column}`);
       if (error) { result.errors.push({ row: rowNumber, message: `${mapping.label}: ${error.message}` }); continue; }
       if (value == null || cleanText(value) === '') continue; // Missing optional values are omitted; contact defaults are applied below.
-      try { record[mapping.field] = normalizeCell(mapping.field, value, options, table.date1904, mapping.label); }
+      try {
+        if (mapping.field.startsWith('extra.')) {
+          const definition = options.learnerFields!.find(field => `extra.${field.id}` === mapping.field)!;
+          const text = cleanText(value);
+          let normalized: string | number | boolean = text;
+          if (typeof value === 'object' || text.length > 2000) throw new Error('Expected a scalar value of at most 2,000 characters.');
+          if (definition.type === 'number') {
+            normalized = Number(text);
+            if (!Number.isFinite(normalized)) throw new Error('Expected a finite number.');
+          } else if (definition.type === 'boolean') normalized = normalizeCell('is4Ps', value, options, table.date1904);
+          else if (definition.type === 'date') normalized = normalizeBirthDate(value, options.dateOrder, table.date1904);
+          else if (definition.type === 'select') {
+            const selected = definition.options.find(option => option.toLowerCase() === text.toLowerCase());
+            if (!selected) throw new Error(`Expected ${definition.options.join(', ')}.`);
+            normalized = selected;
+          }
+          record.extra = { ...(record.extra as Record<string, string | number | boolean> || {}), [definition.id]: normalized };
+        } else if (mapping.field.startsWith('program.')) {
+          const program = options.programs!.find(item => `program.${item.id}` === mapping.field)!;
+          const enabled = normalizeCell('is4Ps', value, options, table.date1904) as boolean;
+          if (program.legacyField) record[program.legacyField] = enabled;
+          else {
+            record.programTagUpdates = { ...(record.programTagUpdates as Record<string, boolean> || {}), [program.id]: enabled };
+            record.programTags = Object.entries(record.programTagUpdates).filter(([, active]) => active).map(([id]) => id);
+          }
+        } else record[mapping.field] = normalizeCell(mapping.field, value, options, table.date1904, mapping.label);
+      }
       catch (error) { result.errors.push({ row: rowNumber, message: `${mapping.label}: ${(error as Error).message}` }); }
+    }
+    for (const field of options.learnerFields || []) {
+      if (field.active && field.required && (record.extra as Record<string, unknown> | undefined)?.[field.id] == null) result.errors.push({ row: rowNumber, message: `${field.label} is required.` });
     }
     try {
       if (normalizeStudentName(record).needsMiddleNameReview) {

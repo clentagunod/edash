@@ -15,6 +15,21 @@ MAX_JSON_BYTES = 2 * 1024 * 1024
 MAX_DOCUMENTS = 400
 PROJECT_PATTERN = re.compile(r"[a-z][a-z0-9-]{4,28}[a-z0-9]")
 SECRET_KEYS = {"privatekey", "privatekeyid", "clientsecret", "refreshtoken", "accesstoken", "password", "serviceaccount", "serviceaccountjson"}
+SCHOOL_TYPE_ALIASES = {
+    "ES": "ES", "ELEMENTARY": "ES", "ELEMENTARY_SCHOOL": "ES",
+    "HS": "JHS", "JHS": "JHS", "JUNIOR_HIGH": "JHS", "JUNIOR_HIGH_SCHOOL": "JHS",
+    "JHS_SHS": "JHS_SHS", "HS_SHS": "JHS_SHS", "SECONDARY": "JHS_SHS",
+    "SHS": "SHS", "SENIOR_HIGH": "SHS", "SENIOR_HIGH_SCHOOL": "SHS",
+}
+
+
+def _school_type(value) -> str:
+    if value is None or isinstance(value, str) and not value.strip():
+        return "ES"
+    key = re.sub(r"[+\s-]+", "_", value.strip().upper()) if isinstance(value, str) else ""
+    if key not in SCHOOL_TYPE_ALIASES:
+        raise ProvisionError("schoolType must be ES, JHS, JHS_SHS, or SHS.")
+    return SCHOOL_TYPE_ALIASES[key]
 
 
 def _unique_object(pairs: list) -> dict:
@@ -108,6 +123,8 @@ def validate_registration(value: dict, central_project: str) -> Document:
         raise ProvisionError("School id must be 2–63 lowercase letters, digits, or hyphens.")
     for key, limit in (("name", 120), ("nickname", 64)):
         result[key] = _text(result, key, limit, required=True)
+    if "schoolType" in result:
+        result["schoolType"] = _school_type(result["schoolType"])
     if "tagline" in result:
         result["tagline"] = _text(result, "tagline", 240)
     if "projectName" in result:

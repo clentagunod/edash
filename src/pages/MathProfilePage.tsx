@@ -1,5 +1,5 @@
 import LegacyPage from './LegacyPage';
-import html from './markup/math-profile.html?raw';
+import html from './markup/math-profile.htm?raw';
 import { requireAuth } from '../lib/auth';
 import { initMathProfiles } from '../lib/math-profile';
 

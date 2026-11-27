@@ -2,7 +2,8 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { emptyPerformanceConfig, performanceYear, type PerformanceConfig } from '../lib/performance-indicators';
-const mocks = vi.hoisted(() => ({ subscribe: vi.fn(), unsubscribe: vi.fn() }));
+const mocks = vi.hoisted(() => ({ subscribe: vi.fn(), unsubscribe: vi.fn(), config: { schoolType: 'ES' } }));
+vi.mock('../lib/app-config', () => ({ APP_CONFIG: mocks.config }));
 vi.mock('../lib/performance-indicators-api', () => ({ subscribePerformanceConfig: mocks.subscribe }));
 import PerformanceIndicatorOverview from './PerformanceIndicatorOverview';
 import DashboardModes from './DashboardModes';
@@ -11,6 +12,7 @@ vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 describe('Performance Indicator dashboard', () => {
   let root: Root, host: HTMLDivElement, config: PerformanceConfig;
   beforeEach(() => {
+    mocks.config.schoolType = 'ES';
     vi.clearAllMocks(); config = emptyPerformanceConfig();
     for (let start = 2019; start <= 2025; start++) config.configurations[performanceYear(start)] = { indicators: {
       graduation: { numerator: 40 + start - 2019, denominator: 50 }, dropout: { numerator: 0, denominator: 50 },
@@ -27,6 +29,21 @@ describe('Performance Indicator dashboard', () => {
     expect(host.querySelectorAll('.pi-chart-metric strong')[1].textContent).toBe('No data');
     expect(host.querySelectorAll('.pi-chart-card')[0].querySelectorAll('.pi-chart-bar-group')).toHaveLength(5);
     expect(mocks.subscribe).not.toHaveBeenCalled();
+  });
+  it('omits Kinder intake from secondary charts and counts without changing historical records', async () => {
+    mocks.config.schoolType = 'JHS_SHS';
+    config.configurations['2025-2026'].indicators.kinderIntake = { numerator: 10, denominator: 12 };
+    config.configurations['2025-2026'].indicators.graduation!.numeratorLabel = 'Historical graduation source';
+    const original = JSON.stringify(config);
+    await act(async () => root.render(<PerformanceIndicatorOverview config={config} />));
+    expect(host.querySelectorAll('.pi-chart-card')).toHaveLength(11);
+    expect(host.textContent).not.toContain('Kinder Intake Rate');
+    expect(host.textContent).not.toContain('Kindergarten');
+    expect(host.textContent).toContain('2 of 11 indicators available');
+    expect(host.textContent).toContain('specify entry grade and school year');
+    expect(host.textContent).toContain('Historical graduation source');
+    expect(host.querySelector('.pi-chart-metric strong')?.textContent).toBe('92.00%');
+    expect(JSON.stringify(config)).toBe(original);
   });
   it('moves all charts together between earlier and later windows', async () => {
     await act(async () => root.render(<PerformanceIndicatorOverview config={config} />));

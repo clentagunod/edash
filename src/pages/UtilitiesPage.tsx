@@ -1,5 +1,5 @@
 import LegacyPage from './LegacyPage';
-import html from './markup/utilities.html?raw';
+import html from './markup/utilities.htm?raw';
 import { requireAuth } from '../lib/auth';
 
 export default function UtilitiesPage() {

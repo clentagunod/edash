@@ -825,7 +825,9 @@ export async function loadAdminSections(schoolYear) {
   grid.innerHTML = "";
   try {
     ADMIN_OPTIONS.sections = schoolYear ? await LPSApi.getSections(schoolYear) : [];
-    ADMIN_OPTIONS.sections.sort((left, right) => `${adminGradeLabel(left.gradeLevel)} ${left.section}`.localeCompare(`${adminGradeLabel(right.gradeLevel)} ${right.section}`));
+    ADMIN_OPTIONS.sections.sort((left, right) =>
+      CURRICULUM_GRADE_LEVELS.indexOf(adminGradeLabel(left.gradeLevel)) - CURRICULUM_GRADE_LEVELS.indexOf(adminGradeLabel(right.gradeLevel))
+      || String(left.section).localeCompare(String(right.section), undefined, { numeric: true }));
     const sectionCount = document.getElementById("adminSectionCount");
     if (sectionCount) {
       sectionCount.classList.remove("admin-loading-value");
@@ -1061,7 +1063,7 @@ export function ensureAdminModals() {
     </div></div>
     <div class="modal-backdrop" id="adminSectionModalBackdrop"><div class="modal admin-modal">
       <div class="modal-header"><div><span class="eyebrow-label">School structure</span><h3 id="adminSectionModalTitle">Add section</h3></div><button class="modal-close" type="button" data-admin-close="adminSectionModalBackdrop" aria-label="Close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
-      <form id="adminSectionForm"><div class="modal-body"><div class="field"><label for="adminSectionGrade">Grade level</label><select id="adminSectionGrade" required><option value="Kinder">Kinder</option>${[1, 2, 3, 4, 5, 6].map((grade) => `<option>Grade ${grade}</option>`).join("")}</select></div><div class="field"><label for="adminSectionName">Section name</label><input id="adminSectionName" placeholder="Diamond" required /></div><div class="field"><label for="adminSectionTeacher">Teacher / adviser</label><input id="adminSectionTeacher" placeholder="Full name" /></div></div><div class="modal-footer"><button class="btn btn-secondary" type="button" data-admin-close="adminSectionModalBackdrop">Cancel</button><button class="btn btn-primary" type="submit">Save section</button></div></form>
+      <form id="adminSectionForm"><div class="modal-body"><div class="field"><label for="adminSectionGrade">Grade level</label><select id="adminSectionGrade" required>${CURRICULUM_GRADE_LEVELS.map((grade) => `<option>${adminOptionEscape(grade)}</option>`).join("")}</select></div><div class="field"><label for="adminSectionName">Section name</label><input id="adminSectionName" placeholder="Diamond" required /></div><div class="field"><label for="adminSectionTeacher">Teacher / adviser</label><input id="adminSectionTeacher" placeholder="Full name" /></div></div><div class="modal-footer"><button class="btn btn-secondary" type="button" data-admin-close="adminSectionModalBackdrop">Cancel</button><button class="btn btn-primary" type="submit">Save section</button></div></form>
     </div></div>`);
   document.querySelectorAll("[data-admin-close]").forEach((button) => button.addEventListener("click", () => closeAdminModal(button.dataset.adminClose)));
   document.querySelectorAll(".modal-backdrop[id^=admin]").forEach((backdrop) => backdrop.addEventListener("click", (event) => { if (event.target === backdrop) closeAdminModal(backdrop.id); }));
@@ -1132,7 +1134,7 @@ export function openAdminSectionModal(sectionId = "") {
   const section = ADMIN_OPTIONS.sections.find((item) => item.id === sectionId);
   ADMIN_OPTIONS.editingSection = section || null;
   document.getElementById("adminSectionModalTitle").textContent = section ? "Edit section" : "Add section";
-  document.getElementById("adminSectionGrade").value = section?.gradeLevel || "Kinder";
+  document.getElementById("adminSectionGrade").value = section?.gradeLevel || CURRICULUM_GRADE_LEVELS[0];
   document.getElementById("adminSectionName").value = section?.section || "";
   document.getElementById("adminSectionTeacher").value = section?.adviser || "";
   document.getElementById("adminSectionModalBackdrop").classList.add("is-open");

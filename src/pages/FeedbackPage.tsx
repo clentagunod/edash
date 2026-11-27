@@ -1,6 +1,6 @@
 import LegacyPage from './LegacyPage';
 import '../styles/pages/feedback.css';
-import html from './markup/feedback.html?raw';
+import html from './markup/feedback.htm?raw';
 import { requireAuth } from '../lib/auth';
 import { initFeedback } from '../lib/feedback';
 

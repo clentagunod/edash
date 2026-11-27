@@ -1,5 +1,5 @@
 import LegacyPage from './LegacyPage';
-import html from './markup/settings.html?raw';
+import html from './markup/settings.htm?raw';
 import { requireAuth } from '../lib/auth';
 import { initSettingsPage } from '../lib/settings';
 

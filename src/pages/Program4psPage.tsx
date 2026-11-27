@@ -1,5 +1,5 @@
 import LegacyPage from './LegacyPage';
-import html from './markup/program-4ps.html?raw';
+import html from './markup/program-4ps.htm?raw';
 import { requireAuth } from '../lib/auth';
 import { initLearnerListPage } from '../lib/learner-list';
 

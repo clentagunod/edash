@@ -23,6 +23,8 @@ The app reads enabled school registrations from `schools/{schoolId}` in the cent
 
 Set `projectName` (a string of up to 120 characters) on each central registry document `schools/{schoolId}` to customize the project name beside the logo on its login page. For example, `projectName: "Sample Learning Hub"`. Missing or blank names fall back to the school nickname, then the school name. The login page refreshes this branding when it verifies the current registry registration.
 
+Set the root `schoolType` field on each central `schools/{schoolId}` document to choose its offered levels: `ES` (Kinder–6), `JHS` (7–10), `JHS_SHS` (7–12), or `SHS` (11–12). Existing untagged schools retain elementary behavior. The registration example includes `schoolType`; [the setup guide](./SETUP_README.md#6-build-the-school-registration-json) describes the codes, aliases, and manual tagging. The Developer Console also supports this field. Integrated school coverage is deferred because its grade range varies by school.
+
 ## Project scripts
 
 School onboarding uses the selection-page request form, emailed invitations, a separate E-Dash registration page, and a private Google spreadsheet. See [School registration setup](./SCHOOL_REGISTRATION_SETUP.md) for the Apps Script deployment, Vercel server variables, GoDaddy `register.edash.online` DNS record, and manual provisioning workflow.

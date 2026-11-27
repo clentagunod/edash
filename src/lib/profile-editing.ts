@@ -1,6 +1,7 @@
 import { gradeForTerm } from './academic-grades';
 import { gradeLevelConfigKey, normalizeGradeLevelGrading } from './grading-config';
 import { CRLA_CATEGORIES, PHIL_IRI_CATEGORIES, RMA_CATEGORIES } from './profile-charts';
+import { assessmentGradeNumber } from './assessment-grades';
 
 export type EditableProfileKind = 'grades' | 'reading' | 'math';
 export interface ProfileValueEdit {
@@ -12,6 +13,8 @@ export interface ProfileValueEdit {
 }
 
 export function readingProfileInstrument(learner: Record<string, any>) {
+  // Secondary learners always use Phil-IRI, even when legacy CRLA values remain.
+  if ((assessmentGradeNumber(learner.gradeLevel) ?? 0) >= 7) return 'Phil-IRI';
   if (learner.bosyCRLA || learner.mosyCRLA || learner.eosyCRLA) return 'CRLA';
   if (learner.bosyPhilIRI || learner.mosyPhilIRI || learner.eosyPhilIRI) return 'Phil-IRI';
   return /^grade[123]$/.test(gradeLevelConfigKey(learner.gradeLevel))

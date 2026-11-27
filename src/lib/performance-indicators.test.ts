@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   emptyPerformanceConfig, formatPerformanceVariance, indicatorIdFromLabel, normalizePerformanceYear,
-  PERFORMANCE_INDICATORS, performanceLabels, performanceRate, performanceVariance, performanceYear,
+  PERFORMANCE_INDICATORS, performanceIndicatorsForSchool, performanceLabels, performanceRate, performanceVariance, performanceYear,
   validatePerformanceConfig, visiblePerformanceYears,
 } from './performance-indicators';
 
@@ -37,6 +37,17 @@ describe('performance indicator calculations', () => {
     expect(performanceLabels('retention', '2025-2026')[1]).toContain('2024-2025 (Kindergarten–Grade 5)');
     expect(performanceLabels('transition', '2025-2026')[1]).toContain('Grade 4 (July 31, 2024)');
     expect(PERFORMANCE_INDICATORS).toHaveLength(12);
+  });
+  it.each(['JHS', 'JHS_SHS', 'SHS'])('uses neutral manual prompts for %s without assuming elementary cohorts or ages', schoolType => {
+    const active = performanceIndicatorsForSchool(schoolType);
+    expect(active).toHaveLength(11);
+    expect(active.some(item => item.id === 'kinderIntake')).toBe(false);
+    for (const { id } of active) {
+      expect(performanceLabels(id, '2025-2026', schoolType).join(' ')).not.toMatch(/Kindergarten|Grade [1-6]\b|5–11|2019-2020/);
+    }
+    expect(performanceLabels('completion', '2025-2026', schoolType)[1]).toContain('specify entry grade and school year');
+    expect(performanceLabels('participation', '2025-2026', schoolType)[1]).toContain('specify ages');
+    expect(performanceIndicatorsForSchool()).toHaveLength(12);
   });
   it('accepts workbook spelling variations', () => {
     expect(indicatorIdFromLabel('Repitition Rate')).toBe('repetition');

@@ -43,6 +43,7 @@ The JSON editor also resizes, keeps **Save as** visible, and provides both horiz
 1. Select **Registration** and enter the **central** Firebase project ID.
 2. Choose its service-account JSON. Leave blank only when Google Application Default Credentials are already configured. An explicitly selected key must belong to the target project. `GOOGLE_APPLICATION_CREDENTIALS`, when set, is also supported.
 3. Use **Export example** or **Edit JSON** to prepare a separate public school-registration JSON, based on the bundled `assets/school-registration.example.json`. Replace the public Firebase placeholders. `firebaseConfig.projectId` identifies the separate school tenant project.
+   Set `schoolType` to `ES` (Kinder–6), `JHS` (7–10), `JHS_SHS` (7–12), or `SHS` (11–12). Aliases such as `JHS+SHS` are normalized. Omitting the field preserves an existing registry tag; untagged legacy schools continue as elementary schools.
 4. Optionally select **Deploy registry rules**.
 5. Keep **Dry run** selected and run validation. The activity log shows the target `schools/{id}` document and deployment targets.
 6. Clear **Dry run**, review the command/target summary, and choose **Review & provision** to apply.

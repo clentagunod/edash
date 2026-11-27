@@ -4,7 +4,7 @@
   <div class="main-area">
     <div id="topbarMount"></div>
 
-    <main class="page">
+    <main class="page admin-console-page">
       <div class="page-header">
         <div>
           <h1>Admin Console</h1>
@@ -18,7 +18,7 @@
           <div class="admin-section-tabs" role="tablist" aria-label="Admin Console sections">
             <button type="button" id="adminStructureTab" role="tab" aria-selected="true" aria-controls="adminStructurePanel" tabindex="0">
               <span class="admin-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/></svg></span>
-              <span class="admin-nav-copy"><strong>School structure</strong><small>Years, grades &amp; sections</small></span>
+              <span class="admin-nav-copy"><strong>School structure</strong><small>Academic setup &amp; learner operations</small></span>
               <span class="admin-nav-indicator" aria-hidden="true"></span>
             </button>
             <button type="button" id="adminPerformanceTab" role="tab" aria-selected="false" aria-controls="adminPerformancePanel" tabindex="-1">
@@ -55,7 +55,9 @@
         <div id="adminPerformanceIndicatorsRoot"></div>
       </section>
       <section class="admin-section-panel" id="adminStructurePanel" role="tabpanel" aria-labelledby="adminStructureTab" tabindex="0">
-      <div class="admin-section-label"><div><h2>School structure</h2><small>Manage academic years, grade settings, and curriculum subjects</small></div></div>
+      <div class="admin-section-label"><div><h2>School structure</h2><small>Configure academic setup, learner records, program tagging and school operations</small></div></div>
+      <div id="adminSchoolStructureRoot"></div>
+      <div id="adminAcademicConfiguration">
       <details class="admin-accordion" id="adminAcademicStructure">
       <summary class="admin-accordion-summary">
         <span class="admin-accordion-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/></svg></span>
@@ -232,6 +234,7 @@
       </section>
       </div>
       </details>
+      </div>
       </section>
 
       <section class="admin-section-panel" id="adminPrintablesPanel" role="tabpanel" aria-labelledby="adminPrintablesTab" tabindex="0" hidden>

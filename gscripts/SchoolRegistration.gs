@@ -19,7 +19,7 @@ var EDASH_PROFILE_FIELDS = [
 ];
 var EDASH_REGISTRATION_HEADERS = [
   'registrationId', 'requestId', 'submittedAt', 'status'
-].concat(EDASH_PROFILE_FIELDS).concat([
+].concat(EDASH_PROFILE_FIELDS).concat(['schoolType']).concat([
   'driveSharingConfirmedAt', 'privacyAcknowledgedAt', 'privacyPolicyUrl', 'schoolProfileJson'
 ]);
 
@@ -202,6 +202,7 @@ function edashSubmitRequest_(sheet, payload) {
 function edashSubmitProfile_(requests, registrations, found, payload) {
   var fields = payload.fields;
   if (!fields || typeof fields !== 'object' || Array.isArray(fields) || fields.website) edashReject_(400, 'Invalid school information.');
+  var schoolType = edashSchoolType_(fields.schoolType);
   if (payload.privacyAcknowledged !== true || payload.driveSharingConfirmed !== true) edashReject_(400, 'Confirm the Privacy Policy and Drive sharing settings.');
   var optional = ['projectName', 'tagline', 'motto', 'fbPage'];
   var limits = { name: 120, nickname: 64, officialSchoolId: 30, projectName: 120, tagline: 240, motto: 240,
@@ -221,7 +222,7 @@ function edashSubmitProfile_(requests, registrations, found, payload) {
   var now = new Date().toISOString();
   var registrationId = 'REG-' + Utilities.getUuid();
   var profile = {
-    name: values.name, nickname: values.nickname, projectName: values.projectName,
+    name: values.name, nickname: values.nickname, schoolType: schoolType, projectName: values.projectName,
     tagline: values.tagline, colorGradientTag: values.colorGradientTag,
     schoolInfo: { id: values.officialSchoolId, region: values.region, divisionOffice: values.divisionOffice,
       district: values.district, schoolAddr: values.schoolAddr, email: values.schoolEmail,
@@ -230,7 +231,7 @@ function edashSubmitProfile_(requests, registrations, found, payload) {
   };
   var record = Object.assign({}, values, {
     registrationId: registrationId, requestId: found.request.requestId, submittedAt: now,
-    status: 'Awaiting setup', driveSharingConfirmedAt: now, privacyAcknowledgedAt: now,
+    status: 'Awaiting setup', schoolType: schoolType, driveSharingConfirmedAt: now, privacyAcknowledgedAt: now,
     privacyPolicyUrl: 'https://www.edash.online/privacy-policy', schoolProfileJson: JSON.stringify(profile)
   });
   // Durable write first. A retry checks requestId before writing another profile.
@@ -239,6 +240,20 @@ function edashSubmitProfile_(requests, registrations, found, payload) {
   found.request.status = 'Awaiting setup'; found.request.registrationId = registrationId;
   edashWriteRow_(requests, found.row, EDASH_REQUEST_HEADERS, found.request);
   return { registrationId: registrationId, status: 'Awaiting setup' };
+}
+
+/** Normalize the school type for the dedicated column and profile JSON. */
+function edashSchoolType_(value) {
+  if (value == null || (typeof value === 'string' && !value.trim())) return 'ES';
+  var aliases = {
+    ES: 'ES', ELEMENTARY: 'ES', ELEMENTARY_SCHOOL: 'ES',
+    HS: 'JHS', JHS: 'JHS', JUNIOR_HIGH: 'JHS', JUNIOR_HIGH_SCHOOL: 'JHS',
+    JHS_SHS: 'JHS_SHS', HS_SHS: 'JHS_SHS', SECONDARY: 'JHS_SHS',
+    SHS: 'SHS', SENIOR_HIGH: 'SHS', SENIOR_HIGH_SCHOOL: 'SHS'
+  };
+  var key = typeof value === 'string' ? value.trim().toUpperCase().replace(/[+\s-]+/g, '_') : '';
+  if (!Object.prototype.hasOwnProperty.call(aliases, key)) edashReject_(400, 'Choose a supported school type.');
+  return aliases[key];
 }
 
 function edashInvitation_(sheet, token) {

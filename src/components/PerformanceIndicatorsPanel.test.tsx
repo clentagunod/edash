@@ -2,7 +2,8 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { emptyPerformanceConfig } from '../lib/performance-indicators';
-const mocks = vi.hoisted(() => ({ get: vi.fn(), save: vi.fn(), currentYear: vi.fn(), readFile: vi.fn() }));
+const mocks = vi.hoisted(() => ({ get: vi.fn(), save: vi.fn(), currentYear: vi.fn(), readFile: vi.fn(), config: { schoolType: 'ES' } }));
+vi.mock('../lib/app-config', () => ({ APP_CONFIG: mocks.config }));
 vi.mock('../lib/performance-indicators-api', () => ({ getPerformanceConfig: mocks.get, savePerformanceConfig: mocks.save }));
 vi.mock('../lib/firestore-api', () => ({ fsGetCurrentSchoolYear: mocks.currentYear }));
 vi.mock('../lib/performance-indicators-import', async original => ({ ...await original<object>(), readPerformanceFile: mocks.readFile }));
@@ -18,6 +19,7 @@ describe('Performance Indicators administration', () => {
     input.dispatchEvent(new Event('input', { bubbles: true }));
   }
   beforeEach(() => {
+    mocks.config.schoolType = 'ES';
     vi.clearAllMocks(); mocks.get.mockResolvedValue(emptyPerformanceConfig()); mocks.currentYear.mockResolvedValue('2025-2026');
     mocks.save.mockImplementation(async config => ({ ...config, revision: config.revision + 1 }));
     host = document.createElement('div'); document.body.appendChild(host); root = createRoot(host);
@@ -39,6 +41,30 @@ describe('Performance Indicators administration', () => {
     } }));
     expect(button('Save changes').disabled).toBe(true);
     expect(host.textContent).toContain('available to everyone');
+  });
+  it('uses secondary prompts and preserves saved historical Kinder data when editing another indicator', async () => {
+    mocks.config.schoolType = 'JHS';
+    const config = emptyPerformanceConfig();
+    config.configurations['2025-2026'] = { indicators: {
+      graduation: { numerator: 40, denominator: 50, numeratorLabel: 'School source for graduates' },
+      completion: { numerator: 35, denominator: 45 },
+      kinderIntake: { numerator: 10, denominator: 12 },
+    } };
+    mocks.get.mockResolvedValue(config);
+    await act(async () => root.render(<PerformanceIndicatorsPanel />));
+    expect(host.textContent).not.toContain('Kinder Intake Rate');
+    expect(host.querySelector<HTMLInputElement>('[aria-label="Graduation Rate numerator label"]')!.value).toBe('School source for graduates');
+    expect(host.querySelector<HTMLInputElement>('[aria-label="Completion Rate denominator label"]')!.value).toContain('specify entry grade and school year');
+    expect(host.querySelector<HTMLInputElement>('[aria-label="Graduation Rate denominator label"]')!.value).not.toContain('Grade 6');
+    await act(async () => changeInput(host.querySelector<HTMLInputElement>('[aria-label="Graduation Rate numerator count"]')!, '45'));
+    expect(host.querySelector('.pi-formula strong')?.textContent).toBe('90.00%');
+    await act(async () => host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+    expect(mocks.save).toHaveBeenCalledWith(expect.objectContaining({ configurations: {
+      '2025-2026': { indicators: {
+        graduation: { numerator: 45, denominator: 50, numeratorLabel: 'School source for graduates' },
+        completion: { numerator: 35, denominator: 45 }, kinderIntake: { numerator: 10, denominator: 12 },
+      } },
+    } }));
   });
   it('rejects future years while allowing years that do not exist in school structure', async () => {
     await act(async () => root.render(<PerformanceIndicatorsPanel />));

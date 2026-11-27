@@ -7,6 +7,7 @@ import { auth, db, getUserCreationAuth, parentDb, userCreationAuth } from './fir
 import { APP_CONFIG, appRole, appSessionId, isDeveloper, isSchoolAdmin, isTeacher, isVisitorSession, normalizedAppRole, normalizeTeacherAssignmentsForStorage, setAppUserProfile, storedAppProfile, teacherAssignmentSecurityKeys } from './app-config';
 import { LPSCache, PUBLIC_STATS_CACHE_TTL_MS } from './cache';
 import { CURRICULUM_GRADE_LEVELS, CURRICULUM_SUBJECTS, curriculumSubjectIdFromLabel, isCustomCurriculumSubjectId, normalizeCurriculumGrade, normalizeCurriculumSubjectIds, normalizeCurriculumSubjectPool } from './curriculum-subjects';
+import { ALL_CURRICULUM_SUBJECTS } from './curriculum-catalog';
 import { isAppTheme } from './themes';
 import { DEFAULT_GRADE_TERM_COUNT, DEFAULT_ROUND_TYPE, GRADE_ROUND_TYPES, MAX_GRADE_TERM_COUNT, MIN_GRADE_TERM_COUNT } from './academic-grades';
 import { DEFAULT_PASSING_THRESHOLD, gradeLevelConfigKey, normalizeGradeLevelGrading, normalizePassingThreshold } from './grading-config';
@@ -20,6 +21,9 @@ import { TRANSFER_SCHOOL_FIELDS, transferSchoolDetails, validateTransferSchoolDe
 import { sf10EmailRecord, type Sf10EmailReceipt } from './sf10-email';
 import { profileStoredValue, readingProfileInstrument, validateProfileValue, type ProfileValueEdit } from './profile-editing';
 import { gradeTermsForCount } from './academic-grades';
+import { getSchoolStructureConfig } from './school-structure-store';
+import { hasProgramTag } from './learner-configuration';
+import { learnerProgramMatches } from './school-structure-config';
 
 /**
  * ============================================================================
@@ -68,6 +72,9 @@ export function fsCanonicalLearner_(learner) {
   if (!Object.prototype.hasOwnProperty.call(learner, 'sf10Email')) delete result.sf10Email;
   else if (learner.sf10Email === null) result.sf10Email = null;
   FS_DYNAMIC_CURRICULUM_SUBJECT_IDS.forEach((field) => { result[field] = learner[field] ?? ""; });
+  if (Object.prototype.hasOwnProperty.call(learner, 'programTags')) {
+    result.programTags = [...new Set(Array.isArray(learner.programTags) ? learner.programTags.filter(id => typeof id === 'string' && id.length <= 100) : [])];
+  } else delete result.programTags;
   return { ...result, ...transferSchoolDetails(learner), ...learnerCardRecord(learner, true), ...documentStatusRecord(learner, true) };
 }
 
@@ -1549,6 +1556,7 @@ export async function fsSaveSection(section) {
   const adviser = String(section.adviser || "").trim();
   const adviserOverride = Boolean(adviser || section.id);
   if (!/^\d{4}-\d{4}$/.test(schoolYear) || !gradeLevel || !sectionName) throw new Error("School year, grade level, and section name are required.");
+  if (!CURRICULUM_GRADE_LEVELS.includes(gradeLevel)) throw new Error('Choose a grade level supported by this school.');
   const gradeRef = fsGradesCollection_(schoolYear).doc(fsNormalizeKey_(gradeLevel));
   const sectionRef = gradeRef.collection(FS_PATHS.sections).doc(fsNormalizeKey_(sectionName));
   const oldLocation = String(section.id || "").split("|");
@@ -1659,7 +1667,7 @@ export async function fsGetEnrollmentData(schoolYear, learnersOverride = null) {
     counts.set(key, count);
   });
   const rows = [...sectionMap.entries()].map(([key, section]) => ({ ...section, ...(counts.get(key) || { male: 0, female: 0, total: 0 }) }));
-  const gradeOrder = ["Kinder", "Grade 1", "Grade 2", "Grade 3", "Grade 4", "Grade 5", "Grade 6"];
+  const gradeOrder = CURRICULUM_GRADE_LEVELS;
   rows.sort((a, b) => (gradeOrder.indexOf(a.gradeLevel) - gradeOrder.indexOf(b.gradeLevel)) || a.section.localeCompare(b.section));
   const gradeTotals = gradeOrder.map((gradeLevel) => {
     const gradeRows = rows.filter((row) => row.gradeLevel === gradeLevel);
@@ -1933,7 +1941,7 @@ export async function fsCancelLearnerMovement(archive, schoolYear, learnerId) {
 
 export async function fsGetReportsData(schoolYear) {
   const learners = await fsGetLearners(schoolYear);
-  const gradeOrder = ["Kinder", "Grade 1", "Grade 2", "Grade 3", "Grade 4", "Grade 5", "Grade 6"];
+  const gradeOrder = CURRICULUM_GRADE_LEVELS;
   const breakdown = gradeOrder.map((gradeLevel) => {
     const rows = learners.filter((learner) => fsNormalizeGrade_(learner.gradeLevel) === gradeLevel);
     return {
@@ -1943,14 +1951,15 @@ export async function fsGetReportsData(schoolYear) {
     };
   }).filter((row) => row.total);
   const tagged = learners.filter((learner) => learner.is4Ps || learner.isIP || learner.isSNED || learner.isARAL || learner.isMuslim).length;
-  const profileGraph = (fields) => gradeOrder.map((gradeLevel) => ({ label: gradeLevel, value: learners.filter((learner) => fsNormalizeGrade_(learner.gradeLevel) === gradeLevel && fields.some((field) => learner[field])).length })).filter((row) => row.value);
+  const profileGraph = (fields) => gradeOrder.map((gradeLevel) => ({ label: gradeLevel, value: learners.filter((learner) => fsNormalizeGrade_(learner.gradeLevel) === gradeLevel && (typeof fields === 'function' ? fields(learner) : fields).some((field) => learner[field])).length })).filter((row) => row.value);
   return {
     schoolYear, learners: learners.map((learner) => ({ ...learner, name: fsLearnerName_(learner) })), breakdown,
     totalLearners: learners.length, fourPsCount: learners.filter((row) => row.is4Ps).length, ipCount: learners.filter((row) => row.isIP).length,
     snedCount: learners.filter((row) => row.isSNED).length, aralCount: learners.filter((row) => row.isARAL).length, muslimCount: learners.filter((row) => row.isMuslim).length,
     maleCount: learners.filter((row) => row.gender === "Male").length, femaleCount: learners.filter((row) => row.gender === "Female").length,
     notTaggedCount: learners.length - tagged, gradeLevels: breakdown.map((row) => ({ label: row.gradeLevel, value: row.total })),
-    readingProfiles: profileGraph(["bosyCRLA", "mosyCRLA", "eosyCRLA", "bosyPhilIRI", "mosyPhilIRI", "eosyPhilIRI"]),
+    readingProfiles: profileGraph(learner => readingProfileInstrument(learner) === 'CRLA'
+      ? ["bosyCRLA", "mosyCRLA", "eosyCRLA"] : ["bosyPhilIRI", "mosyPhilIRI", "eosyPhilIRI"]),
     mathProfiles: profileGraph(["bosyRMA", "mosyRMA", "eosyRMA"]),
     nutritionProfiles: profileGraph(["bosyNutritionalStatus", "mosyNutritionalStatus", "eosyNutritionalStatus"]),
   };
@@ -2183,7 +2192,7 @@ export async function fsSetRoundType(roundType) {
 
 const DEFAULT_CARD_PRINTING_PREFERENCES = {
   activeTemplate: "sf9",
-  gradeTemplates: { kinder: "sf9", grade1: "sf9", grade2: "sf9", grade3: "sf9", grade4: "sf9", grade5: "sf9", grade6: "sf9" },
+  gradeTemplates: Object.fromEntries(CURRICULUM_GRADE_LEVELS.map(grade => [gradeLevelConfigKey(grade), 'sf9'])),
   attendanceMonths: ["Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar", "Apr"],
   attendanceRows: [
     { id: "classDays", label: "Total Classes" },
@@ -2757,18 +2766,19 @@ export async function fsGetParentGradeTermCount(schoolYear) {
 }
 
 export async function fsGetLearnerPage(options = {}) {
+  const configuredPrograms = options.program ? (await getSchoolStructureConfig()).programs : [];
+  const selectedProgram = configuredPrograms.find(program => program.id === options.program);
   const allLearners = (await fsGetLearners(options.schoolYear)).map((learner) => ({
     ...learner,
     dateAdded: fsLearnerDate_(learner.dateAdded || learner.createdAt || learner.addedAt),
   }));
   const query = String(options.search || "").toLowerCase();
   const filtered = allLearners.filter((learner) => {
-    const programField = options.program && PROGRAM_FIELD_MAP[options.program];
     return (!query || `${learner.firstName || ""} ${learner.lastName || ""} ${learner.learnerId}`.toLowerCase().includes(query))
       && (!options.gradeLevel || fsNormalizeValue_(fsNormalizeGrade_(learner.gradeLevel)) === fsNormalizeValue_(fsNormalizeGrade_(options.gradeLevel)))
       && (!options.section || String(learner.section || "").trim().toLowerCase() === String(options.section).trim().toLowerCase())
       && (!options.gender || learner.gender === options.gender)
-      && (!programField || learner[programField]);
+      && (selectedProgram ? learnerProgramMatches(learner, selectedProgram) : hasProgramTag(learner, options.program, PROGRAM_FIELD_MAP));
   });
   const page = Math.max(1, Number(options.page) || 1);
   const pageSize = Math.min(100, Number(options.pageSize) || 10);
@@ -2776,19 +2786,19 @@ export async function fsGetLearnerPage(options = {}) {
 }
 
 export async function fsGetLearnerSchema(schoolYear) {
-  const learners = await fsGetLearners(schoolYear);
+  const [learners, configuration] = await Promise.all([fsGetLearners(schoolYear), getSchoolStructureConfig()]);
   const knownFields = new Set([
     "learnerId", "firstName", "middleName", "lastName", "suffix", "birthDate", "age", "gradeLevel", "section", "gender",
-    "enrollmentStatus", "eosyStatus", "guardian", "contact", "dateAdded", "is4Ps", "isIP", "isSNED", "isARAL", "isMuslim",
+    "enrollmentStatus", "eosyStatus", "guardian", "contact", "dateAdded", "is4Ps", "isIP", "isSNED", "isARAL", "isMuslim", "programTags",
     "anecdotalRecords", "teacherComments", "attendance", ...DOCUMENT_STATUS_FIELDS, "extra", "__studentImportId", "__attendanceImportId",
     ...FS_DYNAMIC_CURRICULUM_SUBJECT_IDS,
   ]);
-  const extraFields = new Set();
+  const extraFields = new Set(configuration.learnerFields.filter(field => field.active).map(field => field.id));
   learners.forEach((learner) => {
     Object.keys(learner).forEach((field) => { if (!knownFields.has(field)) extraFields.add(field); });
     Object.keys(learner.extra || {}).forEach((field) => extraFields.add(field));
   });
-  return { extraFields: [...extraFields] };
+  return { extraFields: [...extraFields], fieldDefinitions: configuration.learnerFields, programs: configuration.programs };
 }
 
 /** Real-time learner list — the dashboard, masterlist, reports, and data pages
@@ -2888,7 +2898,7 @@ export async function fsUpdateLearner(schoolYear, learnerId, learner) {
     const ref = fsLearnersCollection_(schoolYear).doc(learnerId);
     const update = fsCanonicalLearner_(learner);
     // Partial callers must not clear subjects or assessments they did not edit.
-    const profileFields = ['gradesByTerm', 'extra', ...CURRICULUM_SUBJECTS.map(subject => subject.id), ...FS_DYNAMIC_CURRICULUM_SUBJECT_IDS,
+    const profileFields = ['gradesByTerm', 'extra', ...ALL_CURRICULUM_SUBJECTS.map(subject => subject.id), 'mapeh', 'music', 'arts', 'pe', 'health', ...FS_DYNAMIC_CURRICULUM_SUBJECT_IDS,
       ...['bosy', 'mosy', 'eosy'].flatMap(period => ['CRLA', 'PhilIRI', 'RMA'].map(suffix => `${period}${suffix}`))];
     for (const field of profileFields) {
       if (!Object.prototype.hasOwnProperty.call(learner, field)) delete update[field];

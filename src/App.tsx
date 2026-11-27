@@ -83,6 +83,7 @@ const ProgramIpPage = lazy(() => import('./pages/ProgramIpPage'));
 const ProgramSnedPage = lazy(() => import('./pages/ProgramSnedPage'));
 const ProgramAralPage = lazy(() => import('./pages/ProgramAralPage'));
 const ProgramMuslimPage = lazy(() => import('./pages/ProgramMuslimPage'));
+const CustomProgramPage = lazy(() => import('./pages/CustomProgramPage'));
 const EnrollmentDataPage = lazy(() => import('./pages/EnrollmentDataPage'));
 const DataPage = lazy(() => import('./pages/DataPage'));
 const ReportsPage = lazy(() => import('./pages/ReportsPage'));
@@ -364,6 +365,7 @@ export default function App() {
           <Route path="/pages/program-sned" element={<ProgramSnedPage />} />
           <Route path="/pages/program-aral" element={<ProgramAralPage />} />
           <Route path="/pages/program-muslim" element={<ProgramMuslimPage />} />
+          <Route path="/pages/program-custom/:programId" element={<CustomProgramPage />} />
           <Route path="/pages/enrollment-data" element={<EnrollmentDataPage />} />
           <Route path="/pages/data" element={<DataPage />} />
           <Route path="/pages/reports" element={<ReportsPage />} />

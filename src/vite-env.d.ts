@@ -7,7 +7,7 @@ interface ImportMetaEnv {
   readonly VITE_CLOUDINARY_SIGNATURE_UPLOAD_PRESET?: string;
 }
 
-declare module '*.html?raw' {
+declare module '*.htm?raw' {
   const content: string;
   export default content;
 }

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import preferencesMarkup from '../pages/markup/preferences.html?raw';
+import preferencesMarkup from '../pages/markup/preferences.htm?raw';
 import { handlePageLinkClick } from './page-navigation';
 
 function linkEvent(target: Element) {

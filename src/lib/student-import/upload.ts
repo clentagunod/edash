@@ -75,6 +75,13 @@ export async function uploadStudents(
         for (const { student, current } of decisions) {
           if (current.exists && mode === 'skip') { counts.skipped++; continue; }
           const data: StudentRecord = current.exists ? { ...student } : { enrollmentStatus: 'ACTIVE', anecdotalRecords: '', ...student };
+          if (data.extra && typeof data.extra === 'object' && !Array.isArray(data.extra)) data.extra = { ...((current.data()?.extra || {}) as Record<string, string | number | boolean>), ...data.extra };
+          if (data.programTagUpdates && typeof data.programTagUpdates === 'object' && !Array.isArray(data.programTagUpdates)) {
+            const tags = new Set(Array.isArray(current.data()?.programTags) ? current.data()!.programTags as string[] : []);
+            for (const [id, enabled] of Object.entries(data.programTagUpdates)) { if (enabled) tags.add(id); else tags.delete(id); }
+            data.programTags = [...tags];
+          }
+          delete data.programTagUpdates;
           if (current.exists && !String(data.anecdotalRecords ?? '').trim()) delete data.anecdotalRecords;
           for (const field of GUARDIAN_CONTACT_FIELDS) {
             if (!isUnavailableContact(data[field])) continue;

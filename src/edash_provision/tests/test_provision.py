@@ -170,6 +170,19 @@ class ProvisionTests(unittest.TestCase):
         self.assertNotIn("currentDocument", write)
         self.assertIn({"fieldPath": "schoolHead.updatedAt", "setToServerValue": "REQUEST_TIME"}, write["updateTransforms"])
 
+    def test_registration_school_types_and_legacy_updates(self):
+        data = self.registration()
+        for value, expected in (("ES", "ES"), ("JHS", "JHS"), ("JHS+SHS", "JHS_SHS"),
+                                ("SHS", "SHS"), ("HS", "JHS")):
+            with self.subTest(value=value):
+                doc = validate_registration({**data, "schoolType": value}, "central-registry")
+                self.assertEqual(doc.data["schoolType"], expected)
+        for value in ("unknown", "IS", "ES_JHS", "ES+JHS+SHS", 7, {}, True):
+            with self.subTest(value=value), self.assertRaises(ProvisionError):
+                validate_registration({**data, "schoolType": value}, "central-registry")
+        data.pop("schoolType")
+        self.assertNotIn("schoolType", validate_registration(data, "central-registry").data)
+
     def test_registration_rejects_private_keys_placeholders_and_wrong_target(self):
         data = self.registration()
         with self.assertRaises(ProvisionError):

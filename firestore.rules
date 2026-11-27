@@ -107,7 +107,7 @@ service cloud.firestore {
       // grade data without relying on a fixed list of subject names.
       let onlyOtherFields = request.resource.data.diff(resource.data).affectedKeys().hasOnly([
         "firstName", "lastName", "middleName", "suffix", "age", "birthDate", "learnerId", "name", "gradeLevel", "section", "gender",
-        "guardian", "contact", "enrollmentStatus", "eosyStatus", "schoolYear", "dateAdded", "is4Ps", "isIP", "isSNED", "isARAL", "isMuslim",
+        "guardian", "contact", "enrollmentStatus", "eosyStatus", "schoolYear", "dateAdded", "is4Ps", "isIP", "isSNED", "isARAL", "isMuslim", "programTags",
         "bosyHeight", "bosyWeight", "bosyNutritionalStatus", "mosyHeight", "mosyWeight", "mosyNutritionalStatus", "eosyHeight", "eosyWeight", "eosyNutritionalStatus",
         "transferType", "transferIn", "transferOut", "transferSchoolId", "transferSchool", "transferSchoolAddress", "transferSchoolZipCode", "transferDate", "transferReason", "transferNotes",
         "documentStatus", "documentStatusCustom", "documentStatusDates", "sf10Email", "anecdotalRecords", "teacherComments", "attendance",
@@ -364,7 +364,7 @@ service cloud.firestore {
       // Backup exports list this entire collection. Authorize staff without
       // requiring the query to resolve a condition on each document ID.
       allow read: if isStaff() || (isSignedIn() && !(settingId in [
-        "eduai", "printableSignatures", "printable-signature-1",
+        "schoolStructure", "eduai", "printableSignatures", "printable-signature-1",
         "printable-signature-2", "printable-signature-3"
       ]));
       allow write: if isAdmin();

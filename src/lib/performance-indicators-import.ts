@@ -1,5 +1,5 @@
 import {
-  indicatorIdFromLabel, MAX_PERFORMANCE_COUNT, normalizePerformanceYear, PERFORMANCE_INDICATORS,
+  indicatorIdFromLabel, MAX_PERFORMANCE_COUNT, normalizePerformanceYear, PERFORMANCE_INDICATORS, performanceIndicatorsForSchool,
   performanceLabels, type PerformanceConfig, type PerformanceEntry, type PerformanceIndicatorId,
 } from './performance-indicators';
 
@@ -122,13 +122,13 @@ function csvCell(value: unknown) {
   if (/^[\s]*[=+\-@]/.test(text)) text = `'${text}`;
   return `"${text.replace(/"/g, '""')}"`;
 }
-export function performanceCsv(config?: PerformanceConfig, templateYear = '2025-2026'): string {
+export function performanceCsv(config?: PerformanceConfig, templateYear = '2025-2026', schoolType: unknown = 'ES'): string {
   const rows: unknown[][] = [['School Year', 'Indicator', 'Numerator', 'Denominator', 'Numerator Label', 'Denominator Label']];
   for (const year of config ? Object.keys(config.configurations).sort() : [templateYear]) {
-    for (const { id, label: name } of PERFORMANCE_INDICATORS) {
+    for (const { id, label: name } of config ? PERFORMANCE_INDICATORS : performanceIndicatorsForSchool(schoolType)) {
       const entry = config?.configurations[year].indicators[id];
       if (config && !entry) continue;
-      const labels = performanceLabels(id, year);
+      const labels = performanceLabels(id, year, schoolType);
       rows.push([year, name, entry?.numerator ?? '', entry?.denominator ?? '', entry?.numeratorLabel || labels[0], entry?.denominatorLabel || labels[1]]);
     }
   }

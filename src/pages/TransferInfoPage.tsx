@@ -1,5 +1,5 @@
 import LegacyPage from './LegacyPage';
-import html from './markup/transfer-info.html?raw';
+import html from './markup/transfer-info.htm?raw';
 import { requireAuth } from '../lib/auth';
 import { initTransferInfo } from '../lib/transfer-info';
 

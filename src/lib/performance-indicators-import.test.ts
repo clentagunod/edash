@@ -66,6 +66,23 @@ describe('performance imports', () => {
     expect(parsed.rows[0].entry.numeratorLabel).toBe('Graduates, Grade 6');
     expect(parsed.rows[0].entry.numerator).toBe(45);
   });
+  it('omits elementary-only template rows for secondary schools and preserves historical data in full exports', () => {
+    const template = performanceCsv(undefined, '2025-2026', 'JHS');
+    expect(template).not.toContain('Kinder Intake Rate');
+    expect(template).not.toContain('Kindergarten');
+    expect(template).toContain('specify entry grade and school year');
+    const config = emptyPerformanceConfig();
+    config.configurations['2025-2026'] = { indicators: {
+      graduation: { numerator: 45, denominator: 50, numeratorLabel: 'Original graduation source', denominatorLabel: 'Original enrollment source' },
+      kinderIntake: { numerator: 12, denominator: 15, numeratorLabel: 'Historical Kinder intake' },
+    } };
+    const original = JSON.stringify(config);
+    const workbook = read(performanceCsv(config, '2025-2026', 'JHS'), { type: 'string' });
+    const parsed = parsePerformanceSheets([{ name: 'CSV', rows: utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], { header: 1 }) }]);
+    expect(parsed.rows.find(row => row.id === 'kinderIntake')?.entry).toMatchObject({ numerator: 12, denominator: 15, numeratorLabel: 'Historical Kinder intake' });
+    expect(parsed.rows.find(row => row.id === 'graduation')?.entry).toMatchObject(config.configurations['2025-2026'].indicators.graduation!);
+    expect(JSON.stringify(config)).toBe(original);
+  });
   it('protects exported labels against spreadsheet formula injection', () => {
     const config = emptyPerformanceConfig();
     config.configurations['2025-2026'] = { indicators: { graduation: { numerator: 1, denominator: 1, numeratorLabel: '=HYPERLINK("https://example.com")' } } };

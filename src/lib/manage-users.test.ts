@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import manageUsersMarkup from '../pages/markup/manage-users.html?raw';
+import manageUsersMarkup from '../pages/markup/manage-users.htm?raw';
 
 const { mockGetSections } = vi.hoisted(() => ({ mockGetSections: vi.fn() }));
 

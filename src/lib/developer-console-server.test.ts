@@ -126,6 +126,18 @@ describe('Developer Console server authorization', () => {
 });
 
 describe('Developer Console school registration updates', () => {
+  it('exposes, normalizes and saves school type while rejecting unsupported tags', async () => {
+    const f = fixture();
+    const list = await f.request({ action: 'listSchools' });
+    expect(list.body.data.schools[1].schoolType).toBe('ES');
+    const school = { ...list.body.data.schools[1], schoolType: 'JHS+SHS' };
+    expect(validateDeveloperSchool(school, school.id, new Set(['target-tenant'])).schoolType).toBe('JHS_SHS');
+    expect(() => validateDeveloperSchool({ ...school, schoolType: 'unknown' }, school.id, new Set(['target-tenant']))).toThrow('School type');
+    const saved = await f.request({ action: 'updateSchool', schoolId: school.id, school });
+    expect(saved.code).toBe(200);
+    expect(f.registry.records.get('schools/target-school').schoolType).toBe('JHS_SHS');
+  });
+
   it('updates example fields transactionally, normalizes assets and preserves unexposed fields', async () => {
     const f = fixture();
     const school = { ...example, id: 'target-school', enabled: false, revision: '100:1', name: 'Updated school', logoUrl: 'public/assets/new-logo.png',

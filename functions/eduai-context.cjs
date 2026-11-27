@@ -22,6 +22,17 @@ function normalizeProfileGrade(value) {
   return match ? `grade${Number(match[1])}` : grade.replace(/[^a-z0-9]/g, "");
 }
 
+function assessmentGradeNumber(value) {
+  const match = normalizeProfileGrade(value).match(/^grade(\d+)$/);
+  const grade = match ? Number(match[1]) : NaN;
+  return Number.isInteger(grade) && grade >= 1 && grade <= 12 ? grade : null;
+}
+
+function readingInstrumentForGrade(value) {
+  const grade = assessmentGradeNumber(value);
+  return grade === null ? null : grade <= 3 ? "CRLA" : "Phil-IRI";
+}
+
 function numericGradeSort(left, right) {
   return left.localeCompare(right, undefined, { numeric: true });
 }
@@ -162,24 +173,28 @@ function buildEduAiGraphs(learners) {
     points: grades.map((grade) => ({
       label: grade,
       count: learners.filter((learner) =>
-        String(learner.gradeLevel || "").trim() === grade && fields.some((field) => Boolean(learner[field])),
+        String(learner.gradeLevel || "").trim() === grade && (typeof fields === "function" ? fields(learner) : fields).some((field) => Boolean(learner[field])),
       ).length,
     })),
   });
-  const readingCrla = learners.filter((learner) => ["grade1", "grade2", "grade3"].includes(normalizeProfileGrade(learner.gradeLevel)));
-  const readingPhilIri = learners.filter((learner) => ["grade4", "grade5", "grade6"].includes(normalizeProfileGrade(learner.gradeLevel)));
+  const crlaGrades = grades.filter((grade) => readingInstrumentForGrade(grade) === "CRLA");
+  const philIriGrades = grades.filter((grade) => readingInstrumentForGrade(grade) === "Phil-IRI");
+  const readingCrla = learners.filter((learner) => readingInstrumentForGrade(learner.gradeLevel) === "CRLA");
+  const readingPhilIri = learners.filter((learner) => readingInstrumentForGrade(learner.gradeLevel) === "Phil-IRI");
   const graphList = [
     enrollmentByGrade,
     programMix,
     learnerTagging,
-    coverage("Reports: reading-profile coverage by grade", ["bosyCRLA", "mosyCRLA", "eosyCRLA", "bosyPhilIRI", "mosyPhilIRI", "eosyPhilIRI"]),
+    coverage("Reports: reading-profile coverage by grade", (learner) => {
+      const instrument = readingInstrumentForGrade(learner.gradeLevel);
+      return instrument ? PROFILE_PERIODS.map(({ key }) => `${key}${instrument === "CRLA" ? "CRLA" : "PhilIRI"}`) : [];
+    }),
     coverage("Reports: math-profile coverage by grade", ["bosyRMA", "mosyRMA", "eosyRMA"]),
     coverage("Reports: nutritional-record coverage by grade", ["bosyNutritionalStatus", "mosyNutritionalStatus", "eosyNutritionalStatus"]),
-    profileGraph("Reading Profile: CRLA distribution", readingCrla, ["bosyCRLA", "mosyCRLA", "eosyCRLA"], CRLA_CATEGORIES,
-      grades.filter((grade) => ["grade1", "grade2", "grade3"].includes(normalizeProfileGrade(grade)))),
+    ...(crlaGrades.length ? [profileGraph("Reading Profile: CRLA distribution", readingCrla, ["bosyCRLA", "mosyCRLA", "eosyCRLA"], CRLA_CATEGORIES, crlaGrades)] : []),
     profileGraph("Reading Profile: Phil-IRI distribution", readingPhilIri, ["bosyPhilIRI", "mosyPhilIRI", "eosyPhilIRI"], PHIL_IRI_CATEGORIES,
-      grades.filter((grade) => ["grade4", "grade5", "grade6"].includes(normalizeProfileGrade(grade)))),
-    profileGraph("Math Profile: RMA distribution", learners, ["bosyRMA", "mosyRMA", "eosyRMA"], RMA_CATEGORIES, grades),
+      philIriGrades),
+    profileGraph("Math Profile: RMA distribution", learners, ["bosyRMA", "mosyRMA", "eosyRMA"], RMA_CATEGORIES, grades.filter((grade) => assessmentGradeNumber(grade) !== null)),
   ];
   const nutrition = buildNutritionGraphData(learners);
   graphList.push({

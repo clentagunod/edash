@@ -5,6 +5,27 @@ import { buildEduAiGraphs } from './eduai-graphs';
 import serverContext from '../../functions/eduai-context.cjs';
 
 describe('EduAI chart context', () => {
+  it('includes secondary Phil-IRI and RMA assessments and omits CRLA for a secondary-only cohort', () => {
+    const records = [
+      { gradeLevel: 'Grade 7', bosyPhilIRI: 'Instructional', bosyRMA: 'Proficient' },
+      { gradeLevel: 'Grade 10', bosyCRLA: 'Grade Ready' },
+      { gradeLevel: 'Grade 12', eosyPhilIRI: 'Independent', eosyRMA: 'High-Proficient' },
+    ];
+    const browserGraphs = buildEduAiGraphs(records);
+    const serverGraphs = serverContext.buildEduAiContext('School Admin', '2026-2027', records).graphs;
+    for (const graphs of [browserGraphs, serverGraphs]) {
+      expect(graphs.find(({ title }: { title: string }) => title.includes('CRLA distribution'))).toBeUndefined();
+      expect(graphs.find(({ title }: { title: string }) => title.includes('Phil-IRI distribution'))?.points)
+        .toContainEqual({ label: 'Grade 7 · BOSY · Instructional', count: 1, percent: 100 });
+      expect(graphs.find(({ title }: { title: string }) => title.includes('Phil-IRI distribution'))?.points)
+        .toContainEqual({ label: 'Grade 12 · EOSY · Independent', count: 1, percent: 100 });
+      expect(graphs.find(({ title }: { title: string }) => title.includes('RMA distribution'))?.points)
+        .toContainEqual({ label: 'Grade 12 · EOSY · High-Proficient', count: 1, percent: 100 });
+      expect(graphs.find(({ title }: { title: string }) => title.includes('reading-profile coverage'))?.points)
+        .toContainEqual({ label: 'Grade 10', count: 0 });
+    }
+  });
+
   it('summarizes enrollment, overlapping program tags, and profile charts as aggregates', () => {
     const graphs = buildEduAiGraphs([
       {

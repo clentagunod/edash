@@ -1,5 +1,5 @@
 import LegacyPage from './LegacyPage';
-import html from './markup/nutritional-status.html?raw';
+import html from './markup/nutritional-status.htm?raw';
 import { requireAuth } from '../lib/auth';
 import { initNutritionPage } from '../lib/nutrition';
 

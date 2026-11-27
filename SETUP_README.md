@@ -402,6 +402,7 @@ Copy [`school-registration.example.json`](./school-registration.example.json) to
   "id": "sample-elementary",
   "name": "Sample Elementary School",
   "nickname": "Sample ES",
+  "schoolType": "ES",
   "tagline": "A welcoming learning community",
   "colorGradientTag": "#50A61E",
   "logoUrl": "/assets/edash/edash.png",
@@ -434,6 +435,23 @@ Requirements:
 
 - `id` is a stable lowercase slug, 2–63 characters, using letters, numbers, and hyphens; it becomes the Firestore document ID `schools/{id}`. Avoid changing it after publishing links to a school.
 - `name` is required (up to 120 characters); `nickname` is required (up to 64).
+- `schoolType` classifies the basic-education levels offered and controls the app's supported grades and curriculum defaults. Store it at the root of the central document, for example `schools/sample-high.schoolType = "JHS"`. Use the following canonical codes:
+
+  | `schoolType` | Offered grade levels |
+  | --- | --- |
+  | `ES` | Elementary: Kinder–Grade 6 |
+  | `JHS` | Junior high: Grades 7–10 |
+  | `JHS_SHS` | Junior and senior high: Grades 7–12 |
+  | `SHS` | Senior high only: Grades 11–12 |
+
+  `schoolType` is a suitable name because this is the school's educational classification; ownership, curriculum versions, and school names remain separate. The registration tools normalize aliases such as `HS` to `JHS` and `JHS+SHS` to `JHS_SHS`. Missing or blank types retain elementary behavior for legacy schools. Unknown nonempty types are rejected. Integrated school support is deferred because the offered grade range varies by school. You can tag existing schools manually in the central Firestore console, or use **Developer Console → School Information → School type**. Reopen/sign in to the school after changing its type so the registry refresh loads the updated configuration. Registration updates from an older JSON file that omits `schoolType` preserve an existing tag.
+
+  Senior high uses Grades 11–12 with the same configurable grading workflow. Set up its subject pool and grade assignments for the school's actual offerings in **School structure**; the junior-high subject defaults do not define SHS strands or specialized subjects.
+
+  For `JHS`, **School structure → Academic setup** uses Grades 7–10. Its default subject pool is English, Filipino, Mathematics, Science, Araling Panlipunan, Values Education, Technology and Livelihood Education (TLE), Music & Arts, and Physical Education & Health. Assign the applicable subjects to each grade and school year using the existing curriculum editor; the tag supplies the pool and grade choices, without overwriting saved assignments or custom subjects. Grade configurations retain the same numerical/letter scales and automatic/manual final-grade options as elementary.
+
+  In Card Printing, Music & Arts and Physical Education & Health appear under the computed MAPEH row. The existing elementary calculation also applies to secondary learners: average the configured components for each term, then average complete term results for the final MAPEH grade. The general average counts MAPEH once. Junior high reading uses Phil-IRI with no CRLA controls or charts; RMA remains available. Grade filters, enrollment/report breakdowns, student imports, and year rollover follow the offered grades. Partial learner updates preserve historical subject grades when a school's tag changes.
+
 - `colorGradientTag` is optional; when supplied, it must be a six-digit hexadecimal color (for example, `#50A61E`). It is copied to `schools/{id}.colorGradientTag` and used as the school's login-page accent.
 - `logoUrl` accepts a website image path or an HTTPS image URL. `public/assets/school/logo.png`, `assets/school/logo.png`, and `/assets/school/logo.png` all resolve to `/assets/school/logo.png`, including from nested parent-portal routes. Place the image in the website's `public` folder and deploy it with the app; the registration tools store its reference without uploading it. Hosted HTTPS image URLs keep their remote host. The same path resolution applies to division/district logos and printed documents. `videoUrl` is empty or a same-site/HTTPS direct asset URL.
 - `schoolInfo` is optional and, when supplied, contains the printable school location map: `region`, `divisionOffice`, and `district` (each a string up to 160 characters). These are written on `schools/{id}.schoolInfo` and prefill the Student Card letterhead.
@@ -562,6 +580,8 @@ Use the Vite framework preset, build command `npm run build`, and output directo
 Known page URLs, login, registration, and school-specific `/parent/{schoolId}` links serve the SPA on direct entry and refresh. API requests and static files keep their own routing: a missing JavaScript bundle, logo, or video returns a real 404 instead of application HTML. Unknown page names and directories also return 404. When adding a React route, update the corresponding rewrite allowlist in `vercel.json`; `scripts/vercel-routing.test.mjs` checks that every declared page remains reachable.
 
 The rewrite destination is `/` because `cleanUrls: true` requires extensionless rewrite targets. See [Vercel cleanUrls and rewrites](https://vercel.com/docs/project-configuration/vercel-json#rewrites). Local Vite testing does not emulate Vercel redirects. After deploying, verify one old `.html` link, a clean page refresh, a parent portal link, the registration API, an existing asset, and a missing asset in the deployed environment.
+
+Internal page templates in `src/pages/markup` use `.htm?raw` imports. Keep the `.htm` extension: during `npx vercel dev`, `cleanUrls` redirects `.html?raw` requests before Vite can transform them, causing template imports to fail and leaving the page blank.
 
 After deployment, visit the site, select the new school, sign in with the administrator Auth account, and verify Firestore reads/writes. Verify audit log and feedback separately if configured. Confirm that the school appears only when its central registry document has `enabled: true`.
 
@@ -788,3 +808,11 @@ The latest confirmed SF10 email is stored learner-wise in `sf10Email: { messageI
 
 
 Teachers can edit grades and Reading/Math assessment results directly using **Edit profiles** in the corresponding Profiles pages. The switch is **Admin Console / Access management / Access, profile editing & retention / Allow teacher profile editing**. Its boolean `settings/toggles.canTeacherEditProfiles` defaults to `true` when missing. Toggle saves merge the single field. Teachers remain limited to their assigned school-year sections; School Admins, Developers, and Registrars retain profile editing access. Deploy the updated `firestore.rules` when releasing this feature so disabled teacher profile editing is also enforced on learner updates, including custom subject grades.
+
+### School Structure workspace
+
+School Structure groups academic setup, learner fields, program tagging, import templates, year rollover, data quality and reports. Definitions are stored separately for each school in settings/schoolStructure with revision checks. Custom fields use learner.extra and custom programs use learner.programTags. Deactivation preserves historical records.
+
+Imports, quality scans, reports and year rollover run directly while the page is open. There is no background queue or task monitor. Keep the page open until operations finish. Rollover requires preview and confirmation, preserves the source year, and does not overwrite an existing destination year.
+
+Deploy the updated Firestore rules to each tenant. No background-task Cloud Functions are required. Previously deployed task functions must be removed from each tenant deployment separately; removing local exports does not stop already deployed functions.

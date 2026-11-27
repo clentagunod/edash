@@ -40,8 +40,8 @@ vi.mock('./firestore-api', () => ({
 }));
 
 import { normalizeUserPreferences } from './user-preferences';
-import preferencesMarkup from '../pages/markup/preferences.html?raw';
-import settingsMarkup from '../pages/markup/settings.html?raw';
+import preferencesMarkup from '../pages/markup/preferences.htm?raw';
+import settingsMarkup from '../pages/markup/settings.htm?raw';
 import { clearProfilePhotoCache, cachedProfilePhotoSource, profilePhotoCacheStats } from './profile-photo-cache';
 import { initPreferencesPage, initSettingsPage } from './settings';
 

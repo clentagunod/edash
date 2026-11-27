@@ -41,6 +41,9 @@ describe('Complete school registration page', () => {
     expect(container.querySelector<HTMLInputElement>('[name="officialSchoolId"]')?.value).toBe('001234');
     expect(container.querySelector<HTMLInputElement>('[name="contactEmail"]')?.value).toBe(invitation.email);
     expect(container.querySelector<HTMLInputElement>('[name="driveSharingConfirmed"]')?.required).toBe(true);
+    const schoolType = container.querySelector<HTMLSelectElement>('[name="schoolType"]')!;
+    expect(schoolType.value).toBe('');
+    expect([...schoolType.options].map(option => option.value)).toEqual(['', 'ES', 'JHS', 'JHS_SHS', 'SHS']);
     expect(container.textContent).toContain('Anyone with the link');
     expect(container.querySelector('[name="firebaseConfig"]')).toBeNull();
     expect(container.querySelector('[name="auditLogApiUrl"]')).toBeNull();
@@ -56,7 +59,7 @@ describe('Complete school registration page', () => {
     api.mockResolvedValueOnce(invitation); await render();
     const form = container.querySelector('form')!;
     const values = {
-      name: 'Sample School', nickname: 'Sample ES', officialSchoolId: '001234', region: 'XI',
+      name: 'Sample School', nickname: 'Sample ES', schoolType: 'JHS', officialSchoolId: '001234', region: 'XI',
       divisionOffice: 'Division', district: 'District', schoolAddr: 'School Street', schoolEmail: 'school@example.com',
       contactNumber: '+639123456789', headName: 'Principal', headPosition: 'School Head', headEmail: 'head@example.com',
       headPhoneNumber: '+639123456789', contactName: 'Admin', contactRole: 'School ICT', contactEmail: 'admin@example.com',
@@ -74,7 +77,7 @@ describe('Complete school registration page', () => {
     expect(container.textContent).toContain('REG-example');
     expect(container.textContent).toContain('several days');
     expect(api).toHaveBeenLastCalledWith('submitCompleteSchoolRegistration', expect.objectContaining({
-      token, fields: expect.objectContaining({ nickname: 'Sample ES' }), privacyAcknowledged: true, driveSharingConfirmed: true,
+      token, fields: expect.objectContaining({ nickname: 'Sample ES', schoolType: 'JHS' }), privacyAcknowledged: true, driveSharingConfirmed: true,
     }));
   });
 });

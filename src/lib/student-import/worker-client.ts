@@ -1,4 +1,4 @@
-import { IMPORT_LIMITS, type FileKind, type ImportOptions, type ScanResult } from './types';
+import { IMPORT_LIMITS, type FileKind, type ImportOptions, type Mapping, type ScanResult } from './types';
 
 export class StudentImportReader {
   private worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
@@ -36,6 +36,10 @@ export class StudentImportReader {
 
   scan(sheet: number, options: ImportOptions) {
     return this.request<ScanResult>({ action: 'scan', sheet, options });
+  }
+
+  columns(sheet: number, options: Partial<ImportOptions>) {
+    return this.request<Mapping[]>({ action: 'columns', sheet, options });
   }
 
   dispose(message = 'Scan canceled.') {

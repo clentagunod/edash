@@ -1,5 +1,5 @@
 import LegacyPage from './LegacyPage';
-import html from './markup/audit-log.html?raw';
+import html from './markup/audit-log.htm?raw';
 import { requireAuth } from '../lib/auth';
 import { initAuditLog } from '../lib/audit-log';
 

@@ -9,7 +9,8 @@ import {
   normalizeCurriculumGrade,
   normalizeCurriculumSubjectIds,
   normalizeCurriculumSubjectPool,
-} from './curriculum-subjects';
+  defaultCurriculumSubjects,
+} from './curriculum-catalog';
 
 describe('curriculum subject catalog', () => {
   it('provides a unique shared subject pool and supported elementary grades', () => {
@@ -26,7 +27,8 @@ describe('curriculum subject catalog', () => {
       'Reading and Literacy',
       'EPP/TLE',
       'Values Education',
-      'MAPEH',
+      'Music & Arts',
+      'Physical Education & Health',
     ]));
   });
 
@@ -67,10 +69,36 @@ describe('curriculum subject catalog', () => {
   it('returns only each grade level’s independently assigned subjects', () => {
     const assignments = {
       'Grade 5': { configured: true, subjectIds: ['filipino', 'english', 'math'] },
-      'Grade 6': { configured: true, subjectIds: ['filipino', 'math', 'science', 'mapeh'] },
+      'Grade 6': { configured: true, subjectIds: ['filipino', 'math', 'science', 'musicAndArts', 'physicalEducationAndHealth'] },
     };
 
     expect(curriculumSubjectIdsForGrade(assignments, 'Grade 5')).toEqual(['filipino', 'english', 'math']);
-    expect(curriculumSubjectIdsForGrade(assignments, 'Grade 6')).toEqual(['filipino', 'math', 'science', 'mapeh']);
+    expect(curriculumSubjectIdsForGrade(assignments, 'Grade 6')).toEqual(['filipino', 'math', 'science', 'musicAndArts', 'physicalEducationAndHealth']);
+  });
+
+  it('provides the secondary pool with stable grade IDs and both MAPEH components', () => {
+    const subjects = defaultCurriculumSubjects('JHS');
+    expect(subjects.map(subject => subject.label)).toEqual([
+      'English', 'Filipino', 'Mathematics', 'Science', 'Araling Panlipunan', 'Values Education',
+      'Technology and Livelihood Education (TLE)', 'Music & Arts', 'Physical Education & Health',
+    ]);
+    expect(subjects.map(subject => subject.id)).toContain('math');
+    expect(subjects.map(subject => subject.id)).not.toContain('mapeh');
+    const pool = normalizeCurriculumSubjectPool([{ id: 'subjectResearch', label: 'Research' }], subjects);
+    expect(pool).toHaveLength(subjects.length + 1);
+    expect(pool.some(subject => subject.id === 'motherTongue')).toBe(false);
+    expect(normalizeCurriculumSubjectIds(['music', 'arts', 'pe', 'health'], pool))
+      .toEqual(['musicAndArts', 'physicalEducationAndHealth']);
+  });
+
+  it('retains a saved subject when the central school type changes', () => {
+    const pool = normalizeCurriculumSubjectPool([
+      { id: 'motherTongue', label: 'Mother Tongue' },
+      { id: 'subjectRobotics', label: 'Robotics' },
+    ], defaultCurriculumSubjects('JHS'));
+    expect(pool).toContainEqual({ id: 'motherTongue', label: 'Mother Tongue' });
+    expect(pool).toContainEqual({ id: 'subjectRobotics', label: 'Robotics' });
+    expect(isCustomCurriculumSubjectId('motherTongue')).toBe(false);
+    expect(() => defaultCurriculumSubjects('IS')).toThrow('supported school type');
   });
 });

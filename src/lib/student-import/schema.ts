@@ -1,4 +1,4 @@
-import { CURRICULUM_SUBJECTS } from '../curriculum-subjects';
+import { ALL_CURRICULUM_SUBJECTS as CURRICULUM_SUBJECTS } from '../curriculum-catalog';
 
 export const headerKey = (value: unknown) => String(value ?? '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 export const cleanText = (value: unknown) => String(value ?? '').normalize('NFKC').replace(/\s+/g, ' ').trim();
@@ -26,7 +26,22 @@ const ALIASES: Record<string, string[]> = {
   gradeLevel: ['grade', 'grade level', 'year level'],
   section: ['section', 'section name'],
   schoolYear: ['school year', 'academic year', 'sy'],
-  guardian: ['guardian', 'guardian name', 'parent guardian', 'parent guardian name', 'parent name', 'guardian if not parent name'],
+  guardian: [
+    'guardian', 'guardian name', 'guardians name', 'guardian full name', 'guardians full name',
+    'name of guardian', 'full name of guardian',
+    'parent', 'parents', 'parent name', 'parents name', 'parent full name', 'parents full name',
+    'name of parent', 'full name of parent',
+    'parent guardian', 'parent guardian name', 'parent guardian full name',
+    'name of parent guardian', 'full name of parent guardian',
+    'parent or guardian', 'parent or guardian name', 'parent or guardian full name',
+    'name of parent or guardian', 'full name of parent or guardian',
+    'guardian parent', 'guardian parent name', 'guardian parent full name',
+    'name of guardian parent', 'full name of guardian parent',
+    'guardian or parent', 'guardian or parent name', 'guardian or parent full name',
+    'name of guardian or parent', 'full name of guardian or parent',
+    'legal guardian', 'legal guardian name', 'legal guardians name', 'legal guardian full name',
+    'name of legal guardian', 'full name of legal guardian', 'guardian if not parent name',
+  ],
   contact: ['contact', 'contact number', 'phone', 'phone number', 'mobile number', 'contact number of parent or guardian'],
   is4Ps: ['4ps', '4ps beneficiary', 'is 4ps', 'cpp'],
   isIP: ['ip', 'ip ethnic group', 'indigenous peoples', 'ip learner'],
@@ -68,10 +83,23 @@ for (const subject of CURRICULUM_SUBJECTS) {
   if (subject.id !== 'motherTongue') fieldByHeader.set(headerKey(subject.label), subject.id);
 }
 
+const fatherNameHeaders = new Set([
+  'father', 'father name', 'fathers name', 'father full name', 'fathers full name',
+  'name of father', 'full name of father',
+].map(headerKey));
+
+/** Keep SF1's Parents group while recognizing only its father's name column. */
+export function isFatherNameHeader(value: unknown): boolean {
+  const withoutNotes = String(value ?? '').replace(/\([^)]*\)|\[[^\]]*\]/g, ' ');
+  const key = headerKey(withoutNotes);
+  return fatherNameHeaders.has(key) || fatherNameHeaders.has(key.replace(/^parents?/, ''));
+}
+
 /** Whole normalized aliases avoid unsafe matches such as Father's Name -> learner name. */
 export function matchHeader(value: unknown): string | undefined {
   const exact = fieldByHeader.get(headerKey(value));
   if (exact) return exact;
+  if (isFatherNameHeader(value)) return 'guardian';
   // Ignore explanatory units/date-format notes, while retaining parent context.
   const withoutNotes = String(value ?? '').replace(/\([^)]*\)|\[[^\]]*\]/g, ' ');
   const field = fieldByHeader.get(headerKey(withoutNotes));
@@ -82,6 +110,6 @@ export function matchHeader(value: unknown): string | undefined {
 export function normalizeGrade(value: unknown): string {
   const key = headerKey(value);
   if (['kinder', 'kindergarten', 'kg', '0'].includes(key)) return 'Kinder';
-  const match = key.match(/^(?:grade|g)?([1-6])$/);
+  const match = key.match(/^(?:grade|g)?([1-9]|1[0-2])$/);
   return match ? `Grade ${match[1]}` : '';
 }

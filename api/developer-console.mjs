@@ -1,11 +1,12 @@
 import { normalizeAssetReference } from '../shared/asset-reference.mjs';
+import { normalizeSchoolType, SCHOOL_TYPES } from '../shared/school-type.mjs';
 
 const ACTIONS = new Set(['listSchools', 'updateSchool', 'listUsers', 'setDeveloperRole']);
 const STAFF_ROLES = new Set(['School Admin', 'Registrar', 'Teacher']);
 const SCHOOL_ID = /^[a-z0-9][a-z0-9-]{1,62}$/;
 const PROJECT_ID = /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/;
 const MAX_BYTES = 48 * 1024;
-const SCHOOL_FIELDS = ['enabled', 'name', 'nickname', 'projectName', 'tagline', 'colorGradientTag', 'logoUrl', 'videoUrl', 'canUseEduAI', 'schoolInfo', 'schoolHead', 'firebaseConfig', 'auditLogApiUrl', 'feedbackApiUrl'];
+const SCHOOL_FIELDS = ['enabled', 'name', 'nickname', 'schoolType', 'projectName', 'tagline', 'colorGradientTag', 'logoUrl', 'videoUrl', 'canUseEduAI', 'schoolInfo', 'schoolHead', 'firebaseConfig', 'auditLogApiUrl', 'feedbackApiUrl'];
 const CONFIG_FIELDS = ['apiKey', 'authDomain', 'projectId', 'storageBucket', 'messagingSenderId', 'appId'];
 const INFO_FIELDS = ['region', 'divisionOffice', 'district', 'schoolAddr', 'address', 'contactNumber', 'email', 'fbPage', 'motto', 'divisionLogoUrl', 'districtLogoUrl'];
 const HEAD_FIELDS = ['name', 'position', 'email', 'phoneNumber'];
@@ -50,6 +51,11 @@ export function validateDeveloperSchool(value, schoolId, allowedProjects) {
     nickname: text(value.nickname, 'School nickname', 64, true),
   };
   if (typeof value.enabled !== 'boolean') throw failure(400, 'School enabled must be a boolean.');
+  if (value.schoolType !== undefined) {
+    const schoolType = normalizeSchoolType(value.schoolType);
+    if (schoolType === null) throw failure(400, `School type must be one of: ${SCHOOL_TYPES.join(', ')}.`);
+    result.schoolType = schoolType;
+  }
   for (const [field, max] of [['projectName', 120], ['tagline', 240]]) {
     if (value[field] !== undefined) result[field] = text(value[field], field, max);
   }

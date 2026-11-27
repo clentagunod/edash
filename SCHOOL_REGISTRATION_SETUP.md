@@ -46,6 +46,8 @@ Run **checkRegistrationSetup** in the Apps Script editor for a read-only check. 
 
 Do not rename/reorder the generated tabs or columns. Do not overwrite ID, token hash, expiry, or reference cells manually. You can widen columns and use filter views. The backend checks headers to avoid putting data in the wrong columns.
 
+If this spreadsheet already has registrations before deploying a version that adds `schoolType`, make this one-time migration in the **Registrations** tab before updating the Apps Script deployment: insert one column immediately after `driveLink` (the last school profile field) and before `driveSharingConfirmedAt`; set row 1 of that column to exactly `schoolType`. For existing rows, fill the appropriate code (`ES`, `JHS`, `JHS_SHS`, or `SHS`) based on the saved `schoolProfileJson`; historical submissions without a type should be reviewed instead of assumed. Keep the rest of the headers in their current order. Then replace the Apps Script source, save, deploy it as a new version, and run `checkRegistrationSetup`; the Registrations tab should report `ready`. If the sheet is new and empty, no manual column edit is needed: `initializeRegistrationSheets` creates the updated header automatically.
+
 ## 3. Deploy the Google Apps Script web app
 
 1. Choose **Deploy → New deployment**.
@@ -159,6 +161,7 @@ The `schoolProfileJson` cell is a normal school profile draft, deliberately miss
 | Registration input | Registry destination |
 | --- | --- |
 | Official name, short name, project name, tagline, brand color | `name`, `nickname`, `projectName`, `tagline`, `colorGradientTag` |
+| School type / educational levels offered | Root `schoolType`: `ES`, `JHS`, `JHS_SHS`, or `SHS` |
 | Official DepEd ID | `schoolInfo.id` (preserved as text, including leading zeroes) |
 | Region, division, district | `schoolInfo.region`, `schoolInfo.divisionOffice`, `schoolInfo.district` |
 | Address, email, phone, Facebook, motto | `schoolInfo.schoolAddr`, `schoolInfo.email`, `schoolInfo.contactNumber`, `schoolInfo.fbPage`, `schoolInfo.motto` |
@@ -167,6 +170,8 @@ The `schoolProfileJson` cell is a normal school profile draft, deliberately miss
 | Registration contact person | Private onboarding record for the team’s correspondence |
 
 The developer assigns the slug `id` for `schools/{schoolId}`, hosts the approved assets and sets `logoUrl`, `videoUrl`, and optionally `schoolInfo.divisionLogoUrl` / `districtLogoUrl`, adds the tenant `firebaseConfig`, sets audit/feedback endpoints and entitlements, and enables the school when ready. Drive sharing URLs are not direct video playback URLs; do not copy a folder link into `videoUrl`.
+
+The selected school type is saved in the dedicated `schoolType` column and inside `schoolProfileJson`. The form requires an explicit choice from **ES** (Elementary School, Kinder–Grade 6), **JHS** (Junior High School, Grades 7–10), **JHS+SHS** (Junior and Senior High School, Grades 7–12), or **SHS** (Senior High School, Grades 11–12). The stored code for JHS+SHS is `JHS_SHS`. Review legacy registrations without a type and set the correct code during provisioning. Existing central schools can be tagged manually without rerunning onboarding. See the [registration JSON schema](./SETUP_README.md#6-build-the-school-registration-json) for grade coverage.
 
 The public school registry makes enabled school documents readable to clients. Review which school head/contact information you publish; keep the onboarding contact, invitation metadata, and Drive folder link in the private spreadsheet. No registration contact details are automatically published by this workflow.
 

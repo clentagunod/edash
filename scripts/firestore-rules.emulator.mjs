@@ -115,6 +115,13 @@ describe("tenant learner creation rules", { timeout: 30000 }, () => {
     await Promise.all(Object.entries(profiles).map(([uid, profile]) => seed(`users/${uid}`, profile)));
   });
 
+  it("restricts school configuration to staff reads and administrator writes", async () => {
+    await seed('settings/schoolStructure', { version: 1, revision: 0 });
+    allowed(await request(`${documents}/settings/schoolStructure`, { auth: token('teacher') }));
+    denied(await request(`${documents}/settings/schoolStructure`, { auth: token('visitor', 'anonymous') }));
+    denied(await request(`${documents}/settings/schoolStructure`, { method: 'PATCH', auth: token('teacher'), body: { fields: fields({ version: 1, revision: 1 }) } }));
+  });
+
   for (const toggle of [undefined, false, true]) {
     for (const metadata of [{}, { progressionSourceSchoolYear: "", progressionType: "" }]) {
       it(`allows Teacher to add a learner with ${Object.keys(metadata).length ? "blank" : "absent"} progression fields and promotion toggle ${toggle ?? "missing"}`, async () => {

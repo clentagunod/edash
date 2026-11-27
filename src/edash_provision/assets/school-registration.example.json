@@ -3,6 +3,7 @@
   "enabled": true,
   "name": "Sample Elementary School",
   "nickname": "Sample ES",
+  "schoolType": "ES",
   "projectName": "Sample Learning Hub",
   "tagline": "A welcoming learning community",
   "colorGradientTag": "#50A61E",
