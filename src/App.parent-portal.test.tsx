@@ -163,3 +163,17 @@ describe('school-specific parent portal entry', () => {
     expect(container.textContent).toContain('unavailable');
   });
 });
+
+describe('school sign-in link entry', () => {
+  it('lets a sign-in link resolve its own school instead of redirecting to the directory', async () => {
+    mocks.stored.mockReturnValue(null as never);
+    await act(async () => root.render(
+      <MemoryRouter initialEntries={['/login/school-b']} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <SchoolRegistrationGate><p>Sign-in link page</p></SchoolRegistrationGate><LocationProbe />
+      </MemoryRouter>,
+    ));
+    expect(container.textContent).toContain('Sign-in link page');
+    expect(container.querySelector('output')?.textContent).toContain('/login/school-b');
+    expect(mocks.signOut).not.toHaveBeenCalled();
+  });
+});

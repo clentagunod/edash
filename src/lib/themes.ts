@@ -1,4 +1,11 @@
-export const APP_THEMES = ['Light', 'Dark', 'Dracula', 'Monokai', 'Beach', 'Nord', 'Forest', 'ClentIndustries Theme'] as const;
+export const APP_THEMES = [
+  'Light', 'Dark', 'Dracula', 'Monokai', 'Beach', 'Nord', 'Forest', 'ClentIndustries Theme',
+  'Darcula', 'High Contrast', 'Solarized Light', 'Gruvbox Dark', 'Catppuccin Latte',
+] as const;
+
+const DARK_THEMES: ReadonlySet<AppTheme> = new Set<AppTheme>([
+  'Dark', 'Dracula', 'Monokai', 'Nord', 'Forest', 'ClentIndustries Theme', 'Darcula', 'High Contrast', 'Gruvbox Dark',
+]);
 
 export type AppTheme = typeof APP_THEMES[number];
 
@@ -7,7 +14,7 @@ export function isAppTheme(theme: unknown): theme is AppTheme {
 }
 
 export function isDarkAppTheme(theme: AppTheme): boolean {
-  return theme === 'Dark' || theme === 'Dracula' || theme === 'Monokai' || theme === 'Nord' || theme === 'Forest' || theme === 'ClentIndustries Theme';
+  return DARK_THEMES.has(theme);
 }
 
 export function appThemeId(theme: AppTheme): string {

@@ -6,6 +6,7 @@ import { canManageLearners, isTeacher, isVisitorSession, storedAppProfile, teach
 import { getSelectedSchoolYear, initYearSwitcher, setSelectedSchoolYear } from './school-year';
 import { fsSubscribeLearners, fsSyncEnrollmentData } from './firestore-api';
 import { compareGradeLevelLabels } from './grade-level-order';
+import { tableLoadingRows } from "./loading-placeholders";
 
 export let enrollmentRequestId = 0;
 /** Live learner subscription for the selected year — enrollment counts update instantly on any learner change. */
@@ -76,7 +77,7 @@ export async function loadEnrollmentData(schoolYear = getSelectedSchoolYear(), q
   const body = document.getElementById("enrollmentTableBody");
   const requestId = ++enrollmentRequestId;
   const alert = document.getElementById("enrollmentAlert");
-  if (!quiet) body.innerHTML = `<tr><td colspan="6" class="state-row">Loading enrollment data...</td></tr>`;
+  if (!quiet) body.innerHTML = tableLoadingRows(6, "Loading enrollment data...");
   if (alert && !quiet) alert.style.display = "none";
 
   try {

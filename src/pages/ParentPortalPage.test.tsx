@@ -111,6 +111,71 @@ describe('ParentPortalPage', () => {
     expect(container.querySelector('.parent-portal-back')?.getAttribute('href')).toBe('/select-school');
   });
 
+  function typeLrn(value: string) {
+    const input = container.querySelector<HTMLInputElement>('#parentLearnerId')!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    return input;
+  }
+
+  it('counts LRN digits as they are typed and accepts a pasted LRN with spaces', async () => {
+    await act(async () => root.render(createElement(ParentPortalPage)));
+    const count = () => container.querySelector('.parent-lrn-count')!.textContent;
+    expect(count()).toBe('0 / 12');
+    typeLrn('12852825');
+    expect(count()).toBe('8 / 12');
+    expect(container.querySelector('.parent-lrn-field')!.classList.contains('is-complete')).toBe(false);
+    const input = typeLrn('1285 2825 0041');
+    expect(input.value).toBe('128528250041');
+    expect(count()).toBe('12 / 12');
+    expect(container.querySelector('.parent-lrn-field')!.classList.contains('is-complete')).toBe(true);
+    expect(container.querySelector('#parent-lrn-help')!.textContent).toContain('Ready to search');
+  });
+
+  it('clears the LRN and returns focus to the field', async () => {
+    await act(async () => root.render(createElement(ParentPortalPage)));
+    expect(container.querySelector('.parent-lrn-clear')).toBeNull();
+    const input = typeLrn('128528');
+    act(() => container.querySelector<HTMLButtonElement>('.parent-lrn-clear')!.click());
+    expect(input.value).toBe('');
+    expect(document.activeElement).toBe(input);
+    expect(container.querySelector('.parent-lrn-clear')).toBeNull();
+  });
+
+  it('shows a spinner and skeleton while a lookup is in progress', async () => {
+    let finishLookup!: (record: null) => void;
+    getParentLearner.mockImplementationOnce(() => new Promise(resolve => { finishLookup = resolve; }));
+    await act(async () => root.render(createElement(ParentPortalPage)));
+    await lookup();
+    const submit = container.querySelector<HTMLButtonElement>('.parent-search-row button[type="submit"]')!;
+    expect(submit.disabled).toBe(true);
+    expect(submit.querySelector('.parent-spinner')).not.toBeNull();
+    expect(container.querySelector('.parent-lrn-clear')).toBeNull();
+    expect(container.querySelector('.parent-empty-state.is-loading .parent-skeleton')).not.toBeNull();
+    await act(async () => finishLookup(null));
+    expect(submit.querySelector('.parent-spinner')).toBeNull();
+    expect(container.querySelector('.parent-skeleton')).toBeNull();
+  });
+
+  it('moves focus back to the LRN field from New search', async () => {
+    await act(async () => root.render(createElement(ParentPortalPage)));
+    await lookup();
+    act(() => container.querySelector<HTMLButtonElement>('.parent-new-search')!.click());
+    expect(document.activeElement).toBe(container.querySelector('#parentLearnerId'));
+  });
+
+  it('marks the selected record section as current', async () => {
+    await act(async () => root.render(createElement(ParentPortalPage)));
+    await lookup();
+    const links = [...container.querySelectorAll<HTMLAnchorElement>('.parent-record-nav a')];
+    const current = () => links.filter(link => link.getAttribute('aria-current') === 'true').map(link => link.textContent);
+    expect(current()).toEqual(['Profile']);
+    act(() => links[1].click());
+    expect(current()).toEqual(['Learner card']);
+  });
+
   it('keeps search progress and a missing-record response accessible without retaining stale learner details', async () => {
     await act(async () => root.render(createElement(ParentPortalPage)));
     expect(container.querySelector('.parent-empty-state')).not.toBeNull();

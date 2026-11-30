@@ -14,6 +14,7 @@ import RecordDocumentPreferencesPanel from '../components/RecordDocumentPreferen
 import SignatureLibraryPanel from '../components/SignatureLibraryPanel';
 import { isSchoolAdmin } from '../lib/app-config';
 import ParentPortalLinkPanel from '../components/ParentPortalLinkPanel';
+import SchoolLoginLinkPanel from '../components/SchoolLoginLinkPanel';
 import PerformanceIndicatorsPanel from '../components/PerformanceIndicatorsPanel';
 import SchoolStructureWorkspace from '../components/SchoolStructureWorkspace';
 
@@ -24,7 +25,7 @@ export default function ManageUsersPage() {
       html={html}
       title="Admin Console"
       portalSelector="#adminCardTemplateChooser"
-      children={<><AdminCardTemplateChooser />{ready && <><SchoolStructurePortal /><CertificatePreferencesPortal /><RecordPreferencesPortal /><SignatureLibraryPortal /><ParentPortalLinkPortal /><PerformanceIndicatorsPortal /></>}</>}
+      children={<><AdminCardTemplateChooser />{ready && <><SchoolStructurePortal /><CertificatePreferencesPortal /><RecordPreferencesPortal /><SignatureLibraryPortal /><SchoolLoginLinkPortal /><ParentPortalLinkPortal /><PerformanceIndicatorsPortal /></>}</>}
       onMount={async () => {
         await requireAuth();
         setReady(isSchoolAdmin());
@@ -47,6 +48,11 @@ function PerformanceIndicatorsPortal() {
 function CertificatePreferencesPortal() {
   const target = document.getElementById('adminCertificatePreferencesRoot');
   return target ? createPortal(<CertificatePreferencesPanel />, target) : null;
+}
+
+function SchoolLoginLinkPortal() {
+  const target = document.getElementById('adminSchoolLoginLinkRoot');
+  return target ? createPortal(<SchoolLoginLinkPanel />, target) : null;
 }
 
 function ParentPortalLinkPortal() {

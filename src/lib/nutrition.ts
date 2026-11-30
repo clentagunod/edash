@@ -13,6 +13,7 @@ import { initGraphEnhancements } from './graph-enhancements';
 import { compareProfileLearners, formatLearnerName, formatProfileLearnerName } from './learner-sorting';
 import { initProfileSortControls } from './profile-list-sorting';
 import { matchesProfileSection, updateProfileSectionFilter } from './profile-section-filter';
+import { tableLoadingRows } from "./loading-placeholders";
 
 export let nutritionRecords = [];
 export let nutritionPage = 1;
@@ -43,7 +44,7 @@ export async function loadNutritionStatus(schoolYear) {
   nutritionPage = 1;
   const table = document.getElementById("nutritionTableBody");
   const summary = document.getElementById("nutritionSummary");
-  table.innerHTML = `<tr><td colspan="6" class="state-row">Loading nutritional records…</td></tr>`;
+  table.innerHTML = tableLoadingRows(6, "Loading nutritional records…");
   try {
     const records = await LPSApi.getNutritionStatus(schoolYear);
     nutritionRecords = records;

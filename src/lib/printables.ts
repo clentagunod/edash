@@ -128,8 +128,8 @@ export function makeCertificateFields(school: RegisteredSchool | null, year: str
     email: text(info?.email),
     fbPage: text(info?.fbPage),
     motto: text(info?.motto || school?.tagline),
-    divisionLogo: text(info?.divisionLogoUrl) || '/assets/edash/division-ddo.png',
-    districtLogo: text(info?.districtLogoUrl) || '/assets/edash/nb-district.png',
+    divisionLogo: text(info?.divisionLogoUrl) || '/assets/edash/built-ins/division-ddo.webp',
+    districtLogo: text(info?.districtLogoUrl) || '/assets/edash/built-ins/nb-district.webp',
     schoolLogo: text(school?.logoUrl),
     zipCode: text(info?.zipCode),
     destinationSchoolName: text(learner?.transferSchool),
@@ -186,6 +186,12 @@ export function missingCertificateFields(kind: CertificateKind, fields: Certific
   const missing = required.filter(([key]) => !fields[key].trim()).map(([, label]) => label);
   if (!certificateDate(fields.issuedDate)) missing.push('Valid issue date');
   return missing;
+}
+
+/** The printable whose print studio is served at `pathname` (e.g. /pages/print-card → 'student-card'), or null. */
+export function printableKindForWorkspacePath(pathname: string): PrintableKind | null {
+  const path = String(pathname || '').replace(/\/+$/, '').replace(/\.html$/i, '');
+  return (Object.keys(PRINTABLES) as PrintableKind[]).find((kind) => appPagePath(PRINTABLES[kind].workspace) === path) || null;
 }
 
 export function printableWorkspaceHref(kind: PrintableKind, year: string): string {

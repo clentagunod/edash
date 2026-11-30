@@ -201,6 +201,7 @@ body[data-theme="forest"] #learnerModalBackdrop .modal-footer .btn-primary,
 body[data-theme="forest"] .archive-editor-modal .modal-footer .btn-primary,
 body[data-theme="clentindustries-theme"] #learnerModalBackdrop .modal-footer .btn-primary,
 body[data-theme="clentindustries-theme"] .archive-editor-modal .modal-footer .btn-primary { color: var(--bg-app); }
+body:is([data-theme="darcula"], [data-theme="high-contrast"], [data-theme="gruvbox-dark"]) :is(#learnerModalBackdrop, .archive-editor-modal) .modal-footer .btn-primary { color: var(--on-accent); }
 
 /* Section cards reuse the existing controls and each theme's color tokens. */
 #learnerModalBackdrop [hidden],

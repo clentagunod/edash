@@ -15,6 +15,7 @@ import { createProfileEditor } from './profile-editor';
 import { assessmentGrades, assessmentGradeNumber } from './assessment-grades';
 import { readingProfileInstrument } from './profile-editing';
 import { schoolGradeLevels } from '../../shared/school-type.mjs';
+import { tableLoadingRows } from "./loading-placeholders";
 
 export let readingProfiles = [];
 export let readingPage = 1;
@@ -87,7 +88,7 @@ export async function loadReadingProfiles(schoolYear, preserveEdit = false) {
   restoreFilterControls(`reading:${schoolYear}`, ["readingStatusFilter"]);
   const body = document.getElementById("readingTableBody");
   if (body) {
-    body.innerHTML = `<tr><td colspan="7" class="state-row">Loading reading profiles…</td></tr>`;
+    body.innerHTML = tableLoadingRows(7, "Loading reading profiles…");
   }
   try {
     const records = await LPSApi.getReadingProfiles(schoolYear);

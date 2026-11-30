@@ -14,6 +14,7 @@ import { compareProfileLearners, formatLearnerName, formatProfileLearnerName } f
 import { initProfileSortControls } from './profile-list-sorting';
 import { matchesProfileSection, updateProfileSectionFilter } from './profile-section-filter';
 import { createProfileEditor } from './profile-editor';
+import { tableLoadingRows } from "./loading-placeholders";
 
 export let gradesProfiles = [];
 export let gradesLearnerRecords = [];
@@ -88,7 +89,7 @@ export async function loadGradesProfiles(schoolYear, preserveEdit = false) {
   gradesCurriculumAvailable = true;
   renderGradesTableHeader();
   document.getElementById("gradesCurriculumState").textContent = "";
-  body.innerHTML = `<tr><td colspan="4" class="state-row">Loading grades...</td></tr>`;
+  body.innerHTML = tableLoadingRows(4, "Loading grades...");
   try {
     const [records, curriculum, grading, termCount] = await Promise.all([
       loadGradesProfileData(schoolYear),

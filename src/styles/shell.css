@@ -753,13 +753,7 @@ a.settings-option:focus-visible { outline: 3px solid var(--blue-300); outline-of
   border: 1px solid var(--line-200);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card);
-  padding: 18px 18px 16px;
-  transition: transform var(--motion-base) var(--ease-standard), box-shadow var(--motion-base) ease, border-color var(--motion-base) ease;
-  animation: content-enter var(--motion-slow) var(--ease-standard) both;
-}
-.stat-card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 4px 16px rgba(16, 37, 74, 0.09);
+  padding: 16px 18px 15px;
 }
 
 .stat-card-top {
@@ -786,9 +780,12 @@ a.settings-option:focus-visible { outline: 3px solid var(--blue-300); outline-of
 .stat-card-top .label { font-size: 13px; font-weight: 600; color: var(--ink-700); }
 
 .stat-value {
-  font-size: 27px;
-  font-weight: 800;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
   color: var(--ink-900);
+  font-variant-numeric: tabular-nums;
   margin-bottom: 4px;
 }
 
@@ -801,13 +798,6 @@ a.settings-option:focus-visible { outline: 3px solid var(--blue-300); outline-of
   border: 1px solid var(--line-200);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card);
-  animation: content-enter var(--motion-slow) var(--ease-standard) both;
-  transition: box-shadow var(--motion-base) ease, border-color var(--motion-base) ease;
-}
-
-.panel:hover {
-  border-color: color-mix(in srgb, var(--blue-600) 14%, var(--line-200));
-  box-shadow: 0 4px 18px rgba(16, 37, 74, 0.08);
 }
 
 @keyframes content-enter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
@@ -867,28 +857,32 @@ a.settings-option:focus-visible { outline: 3px solid var(--blue-300); outline-of
 
 /* ---- Tables ------------------------------------------------------------ */
 
-.data-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.data-table { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
 
 .data-table thead th {
   text-align: left;
-  font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
+  font-size: 12px;
+  font-weight: 600;
   color: var(--ink-500);
-  padding: 0 10px 12px;
+  padding: 9px 10px;
   border-bottom: 1px solid var(--line-200);
+  background: color-mix(in srgb, var(--line-100) 55%, var(--bg-card));
+  white-space: nowrap;
 }
+.data-table thead th:first-child { border-top-left-radius: 6px; }
+.data-table thead th:last-child { border-top-right-radius: 6px; }
 
 .data-table tbody td {
-  padding: 12px 10px;
+  padding: 11px 10px;
   border-bottom: 1px solid var(--line-100);
   color: var(--ink-700);
   vertical-align: middle;
 }
 
 .data-table tbody tr:last-child td { border-bottom: none; }
-.data-table tbody tr:hover { background: #fafbfd; }
-.data-table tbody tr { transition: background var(--motion-fast) ease; }
+.data-table tbody tr:not(.table-skeleton-row, .table-loading-status):is(:hover, :focus-within) { background: color-mix(in srgb, var(--blue-600) 5%, var(--bg-card)); }
+.data-table tbody tr { transition: background var(--motion-fast) ease, box-shadow var(--motion-fast) ease; }
+.data-table tbody tr:focus-within { box-shadow: inset 2px 0 var(--blue-600); }
 
 .data-table .cell-name { font-weight: 600; color: var(--ink-900); }
 
@@ -1307,11 +1301,23 @@ body.dark-mode .audit-action[data-action="USER_DELETE"] { border-color: #603838;
   color: var(--ink-700);
   font-size: 12.5px;
 }
+.pager-btns button { min-width: 32px; height: 32px; border-radius: 6px; font-variant-numeric: tabular-nums; }
 .pager-btns button:disabled { opacity: 0.4; cursor: not-allowed; }
 .pager-btns button.is-active { background: var(--blue-600); border-color: var(--blue-600); color: #fff; }
 
-.state-row { padding: 40px 20px; text-align: center; color: var(--ink-500); font-size: 13.5px; }
-.state-row.error { color: var(--danger-600); }
+.state-row { padding: 36px 20px; text-align: center; color: var(--ink-500); font-size: 13.5px; }
+.state-row.error { color: var(--danger-600); background: color-mix(in srgb, var(--danger-100) 45%, transparent); }
+.data-table tbody td.state-row--loading { padding: 10px 10px 6px; text-align: left; font-size: 12.5px; font-weight: 600; }
+.state-row--loading > [role="status"] { display: inline-flex; align-items: center; gap: 8px; }
+.state-row--loading .inline-spinner { width: 12px; height: 12px; }
+.data-table tbody tr.table-loading-status td,
+.data-table tbody tr.table-skeleton-row td { border-bottom-color: transparent; }
+.table-skeleton-row td { padding-top: 13px; padding-bottom: 13px; }
+.table-skeleton-row { opacity: calc(1 - var(--skeleton-row, 0) * .12); }
+.skeleton-text { display: block; height: 10px; max-width: 100%; border-radius: 4px; }
+.skeleton-text.is-short { height: 8px; }
+.skeleton-value { display: block; width: 38%; height: 24px; margin: 12px 0 10px; border-radius: 5px; }
+.stat-card--loading { min-height: 108px; }
 
 .skeleton {
   background: linear-gradient(90deg, var(--line-100) 25%, var(--line-200) 37%, var(--line-100) 63%);
@@ -1660,7 +1666,7 @@ body.dark-mode .teacher-assignment-option input:checked + .teacher-assignment-ch
 .enrollment-table-wrap { overflow-x: auto; }
 .enrollment-table { min-width: 680px; }
 .enrollment-table .enrollment-adviser { min-width: 180px; white-space: normal; }
-.enrollment-table .number-cell { text-align: right; }
+.data-table .number-cell { text-align: right; }
 .enrollment-table .total-cell { color: var(--blue-700); font-weight: 800; }
 .enrollment-table .subtotal-row td { background: var(--blue-100); color: var(--blue-700); font-weight: 800; border-top: 1px solid #cbdaf5; }
 .enrollment-table .subtotal-row td:first-child { text-transform: uppercase; font-size: 11px; letter-spacing: .04em; }
@@ -1677,41 +1683,23 @@ body.dark-mode .teacher-assignment-option input:checked + .teacher-assignment-ch
 .data-export-actions .btn { display: inline-flex; align-items: center; gap: 7px; }
 
 /* Shared interaction polish for pointer devices. */
+/* Only things you can click react to the pointer; static cards and panels stay put. */
 @media (hover: hover) {
-  .stat-card:hover {
-    border-color: color-mix(in srgb, var(--blue-600) 24%, var(--line-200));
-    box-shadow: 0 8px 22px rgba(16, 37, 74, .12);
-  }
-
-  .panel:hover {
-    transform: translateY(-2px);
-  }
-
-  .date-chip,
   .select-filter,
   .pager-btns button,
   .btn-secondary,
   .btn-danger-outline {
     transition: color var(--motion-fast) ease, background var(--motion-fast) ease,
-      border-color var(--motion-fast) ease, box-shadow var(--motion-fast) ease,
-      transform var(--motion-fast) var(--ease-standard);
+      border-color var(--motion-fast) ease, box-shadow var(--motion-fast) ease;
   }
 
-  .date-chip:hover,
   .select-filter:hover,
-  .pager-btns button:hover {
-    border-color: var(--blue-500);
-    box-shadow: 0 4px 12px rgba(47, 111, 237, .1);
-    transform: translateY(-1px);
+  .pager-btns button:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--blue-600) 45%, var(--line-200));
   }
 
-  .btn-secondary:hover,
-  .btn-danger-outline:hover {
-    transform: translateY(-1px);
-  }
-
-  .data-table tbody tr:hover {
-    box-shadow: inset 3px 0 var(--blue-500);
+  .data-table tbody tr:not(.table-skeleton-row, .table-loading-status):hover {
+    box-shadow: inset 2px 0 var(--blue-600);
   }
 }
 .data-export-note { margin-top: 16px; color: var(--ink-500); font-size: 12px; line-height: 1.5; }
@@ -2149,3 +2137,49 @@ body.hide-learner-dateAdded [data-learner-column="dateAdded"]:is(th, td) { displ
 .pref-row-copy { min-width: 0; }
 .privacy-mode-indicator { display: none; }
 body[data-privacy-mode="true"] .privacy-mode-indicator { display: inline-flex; align-items: center; padding: 5px 10px; border: 1px solid var(--line-200); border-radius: 999px; background: var(--bg-card); color: var(--ink-700); font-size: 11px; text-decoration: none; white-space: nowrap; }
+
+/* =========================================================================
+   Calmer defaults: flatter surfaces, no decorative gradients, plain stat
+   icons, and the shared hover tooltip (lib/tooltips.ts). Kept together at
+   the end so they override the older layered rules above.
+   ========================================================================= */
+.stat-card, .panel { border-radius: var(--radius-md); }
+.stat-card-top { gap: 8px; margin-bottom: 10px; }
+.stat-card .stat-icon { width: auto; height: auto; border-radius: 0; background: none; }
+.stat-card .stat-icon svg { width: 16px; height: 16px; }
+.stat-card[data-tip] { cursor: help; }
+
+.dashboard-context { background: var(--navy-900); border-radius: var(--radius-md); }
+.dashboard-welcome { font-weight: 700; font-size: 22px; }
+.year-switcher { background: var(--bg-card); border-color: var(--line-200); border-radius: var(--radius-md); }
+body.dark-mode .year-switcher { background: var(--bg-card); border-color: var(--line-200); }
+.network-loader-glow { display: none; }
+
+@keyframes page-enter { from { opacity: 0; } to { opacity: 1; } }
+
+.app-tooltip {
+  position: fixed;
+  z-index: 1000;
+  max-width: min(280px, calc(100vw - 16px));
+  padding: 6px 9px;
+  border-radius: 6px;
+  background: var(--ink-900);
+  color: var(--bg-card);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .18);
+  animation: app-tooltip-in 120ms ease-out;
+}
+.app-tooltip[hidden] { display: none; }
+@keyframes app-tooltip-in { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
+.app-tooltip[data-placement="bottom"] { animation-name: app-tooltip-in-below; }
+@keyframes app-tooltip-in-below { from { opacity: 0; transform: translateY(-2px); } to { opacity: 1; transform: none; } }
+th[data-tip] { cursor: help; text-decoration: underline dotted color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .app-tooltip, .skeleton, .table-skeleton-row { animation: none; }
+}

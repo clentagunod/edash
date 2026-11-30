@@ -109,6 +109,7 @@ const DeveloperConsolePage = lazy(() => import('./pages/DeveloperConsolePage'));
 const EduaiPage = lazy(() => import('./pages/EduaiPage'));
 const PreferencesPage = lazy(() => import('./pages/PreferencesPage'));
 const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage'));
+const SchoolLoginLinkPage = lazy(() => import('./pages/SchoolLoginLinkPage'));
 
 export function SchoolRegistrationGate({ children }: { children: ReactNode }) {
   const location = useLocation();
@@ -117,9 +118,11 @@ export function SchoolRegistrationGate({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<'checking' | 'active' | 'denied' | 'unavailable'>('checking');
   const [verifiedPath, setVerifiedPath] = useState<string | null>(null);
   const [eduAiEnabled, setEduAiEnabled] = useState(false);
+  // A school sign-in link resolves its own school, so the stored school must not redirect it.
   const isPublicRoute = location.pathname === '/' ||
     location.pathname === '/select-school' ||
-    location.pathname === '/privacy-policy';
+    location.pathname === '/privacy-policy' ||
+    matchPath('/login/:schoolId', location.pathname) !== null;
 
   useEffect(() => {
     if (isPublicRoute) {
@@ -350,10 +353,11 @@ export default function App() {
       <Suspense fallback={<RouteLoadingFallback pageLoading={isPageRoute} />}>
         <SchoolRegistrationGate>
           <Routes>
-          <Route path="/" element={<Navigate to="/select-school" replace />} />
+          <Route path="/" element={<SchoolSelectionPage />} />
           <Route path="/select-school" element={<SchoolSelectionPage />} />
           <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/login/:schoolId" element={<SchoolLoginLinkPage />} />
           <Route path="/parent" element={<ParentPortalPage />} />
           <Route path="/parent/:schoolId" element={<ParentPortalPage />} />
 

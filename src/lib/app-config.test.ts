@@ -2,6 +2,7 @@
 import preferenceDefaults from '../../shared/user-preferences.json';
 import assetReferenceCases from '../../shared/asset-reference-cases.json';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { preferWebp } from './asset-images';
 
 const mockAuth = {
   currentUser: null,
@@ -142,15 +143,15 @@ describe('shared application configuration', () => {
     window.history.replaceState(null, '', '/parent/sample-school');
     try {
       for (const { input, expected } of assetReferenceCases.accepted) {
-        expect(appBrandAssetUrl(input)).toBe(expected);
+        expect(appBrandAssetUrl(input)).toBe(preferWebp(expected));
       }
       for (const input of assetReferenceCases.rejected) {
-        expect(appBrandAssetUrl(input)).toBe('/assets/edash/edash.png');
+        expect(appBrandAssetUrl(input)).toBe('/assets/edash/edash.webp');
       }
       updateSchoolFavicon('public/assets/school/logo.png');
-      expect(document.querySelector('link[rel="icon"]')?.getAttribute('href')).toBe('/assets/school/logo.png');
+      expect(document.querySelector('link[rel="icon"]')?.getAttribute('href')).toBe('/assets/school/logo.webp');
       expect(document.querySelector<HTMLLinkElement>('link[data-school-logo-preload]')?.href)
-        .toBe(`${window.location.origin}/assets/school/logo.png`);
+        .toBe(`${window.location.origin}/assets/school/logo.webp`);
     } finally {
       window.history.replaceState(null, '', '/');
     }
@@ -163,7 +164,7 @@ describe('shared application configuration', () => {
       logoFile: 'edash/edash.png',
       faviconFile: 'favicon.png',
     });
-    expect(appBrandAssetUrl(`${APP_CONFIG.assetsPath}${APP_CONFIG.branding.logoFile}`)).toBe('/assets/edash/edash.png');
+    expect(appBrandAssetUrl(`${APP_CONFIG.assetsPath}${APP_CONFIG.branding.logoFile}`)).toBe('/assets/edash/edash.webp');
     expect(appSchoolFilePrefix()).toBe('e-dash');
     expect(APP_LOGIN_PATH).toBe('/login');
     expect(appDocumentTitle('Statistics')).toBe('Statistics — E-Dash Realtime Enrollment Dashboard');
@@ -203,12 +204,12 @@ describe('shared application configuration', () => {
     updateSchoolFavicon('/assets/another-school/logo.png');
 
     const favicon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
-    expect(favicon?.getAttribute('href')).toBe('/assets/another-school/logo.png');
+    expect(favicon?.getAttribute('href')).toBe('/assets/another-school/logo.webp');
     expect(favicon?.hasAttribute('onerror')).toBe(false);
     const preload = document.querySelector<HTMLLinkElement>('link[data-school-logo-preload]');
     expect(preload?.rel).toBe('preload');
     expect(preload?.as).toBe('image');
-    expect(preload?.href).toBe(`${window.location.origin}/assets/another-school/logo.png`);
+    expect(preload?.href).toBe(`${window.location.origin}/assets/another-school/logo.webp`);
     expect(preload?.getAttribute('fetchpriority')).toBe('high');
 
     updateSchoolFavicon('/assets/another-school/logo.png');
@@ -2084,7 +2085,7 @@ describe('visitor session handling', () => {
       renderShell('dashboard', 'Dashboard');
 
       expect(document.querySelector<HTMLImageElement>('.sidebar-brand-mark img')?.getAttribute('src'))
-        .toBe('/assets/sample-school/logo.png');
+        .toBe('/assets/sample-school/logo.webp');
       expect(document.querySelector('.sidebar-brand-text .name')?.textContent).toBe('Sample');
       expect(document.querySelector('.sidebar-brand-text .sub')?.textContent).toBe('Project <Achieve>');
       expect(document.querySelector('.sidebar-brand-text .sub')?.children).toHaveLength(0);
@@ -2161,7 +2162,7 @@ describe('credential / role resolution', () => {
   });
 
   it('preserves each supported visual theme when normalizing a user profile', async () => {
-    for (const theme of ['Light', 'Dark', 'Dracula', 'Monokai', 'Beach', 'Nord', 'Forest', 'ClentIndustries Theme']) {
+    for (const theme of ['Light', 'Dark', 'Dracula', 'Monokai', 'Beach', 'Nord', 'Forest', 'ClentIndustries Theme', 'Darcula', 'High Contrast', 'Solarized Light', 'Gruvbox Dark', 'Catppuccin Latte']) {
       mockDb.collection.mockImplementation(() => ({
         doc: vi.fn(() => ({
           get: vi.fn().mockResolvedValue({

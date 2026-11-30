@@ -381,17 +381,17 @@ export function visitorFallbackSummary() {
 export function renderStatCards(s) {
   const pct = (n) => `${formatLearnerPercentage(n, s.totalLearners)} of total learners`;
   document.getElementById("statGrid").innerHTML = `
-    <div class="stat-card">
+    <div class="stat-card" data-tip="Learners counted in the current dashboard scope and school year.">
       <div class="stat-card-top"><div class="stat-icon total">${Icon.learnersTotal}</div><span class="label">Total Learners</span></div>
       <div class="stat-value">${s.totalLearners.toLocaleString()}</div>
       <div class="stat-foot">All enrolled learners</div>
     </div>
-    <div class="stat-card">
+    <div class="stat-card" data-tip="Percentage of all learners in the current dashboard scope.">
       <div class="stat-card-top"><div class="stat-icon male">${Icon.users}</div><span class="label">Male Learners</span></div>
       <div class="stat-value">${(s.maleCount || 0).toLocaleString()}</div>
       <div class="stat-foot">${pct(s.maleCount)}</div>
     </div>
-    <div class="stat-card">
+    <div class="stat-card" data-tip="Percentage of all learners in the current dashboard scope.">
       <div class="stat-card-top"><div class="stat-icon female">${Icon.users}</div><span class="label">Female Learners</span></div>
       <div class="stat-value">${(s.femaleCount || 0).toLocaleString()}</div>
       <div class="stat-foot">${pct(s.femaleCount)}</div>
@@ -400,27 +400,27 @@ export function renderStatCards(s) {
   const programGrid = document.getElementById("programStatGrid");
   if (!programGrid) return;
   programGrid.innerHTML = `
-    <div class="stat-card">
+    <div class="stat-card" data-tip="Pantawid Pamilyang Pilipino Program (4Ps) beneficiaries.">
       <div class="stat-card-top"><div class="stat-icon fourps">${Icon.heart}</div><span class="label">4Ps Beneficiaries</span></div>
       <div class="stat-value">${s.fourPsCount.toLocaleString()}</div>
       <div class="stat-foot">${pct(s.fourPsCount)}</div>
     </div>
-    <div class="stat-card">
+    <div class="stat-card" data-tip="Learners identified as Indigenous Peoples (IP).">
       <div class="stat-card-top"><div class="stat-icon ip">${Icon.leaf}</div><span class="label">IP Learners</span></div>
       <div class="stat-value">${s.ipCount.toLocaleString()}</div>
       <div class="stat-foot">${pct(s.ipCount)}</div>
     </div>
-    <div class="stat-card">
+    <div class="stat-card" data-tip="Learners with Special Educational Needs (SNED).">
       <div class="stat-card-top"><div class="stat-icon sned">${Icon.accessibility}</div><span class="label">SNED Learners</span></div>
       <div class="stat-value">${s.snedCount.toLocaleString()}</div>
       <div class="stat-foot">${pct(s.snedCount)}</div>
     </div>
-    <div class="stat-card">
+    <div class="stat-card" data-tip="Learners in the Academic Recovery and Accessible Learning (ARAL) program.">
       <div class="stat-card-top"><div class="stat-icon aral">${Icon.alertTriangle}</div><span class="label">ARAL Tagged</span></div>
       <div class="stat-value">${s.aralCount.toLocaleString()}</div>
       <div class="stat-foot">${pct(s.aralCount)}</div>
     </div>
-    <div class="stat-card">
+    <div class="stat-card" data-tip="Learners identified in the Muslim category.">
       <div class="stat-card-top"><div class="stat-icon muslim">${Icon.users}</div><span class="label">Muslim Learners</span></div>
       <div class="stat-value">${(s.muslimCount || 0).toLocaleString()}</div>
       <div class="stat-foot">${pct(s.muslimCount)}</div>

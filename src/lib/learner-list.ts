@@ -21,6 +21,7 @@ import { sf10EmailDetails } from './sf10-email';
 import { getSchoolStructureConfig } from './school-structure-store';
 import { configuredExtraValue, hasProgramTag, mergeProgramTags } from './learner-configuration';
 import { assessmentGradeNumber, readingInstrumentForGrade } from './assessment-grades';
+import { tableLoadingRows } from "./loading-placeholders";
 
 /**
  * ============================================================================
@@ -853,7 +854,7 @@ export async function loadLearners(schoolYear = getSelectedSchoolYear()) {
   rememberLearnerView(schoolYear);
   LL.selectedIds.clear();
   updateLearnerBulkControls();
-  if (tbody) tbody.innerHTML = `<tr><td colspan="10" class="state-row">Loading learners…</td></tr>`;
+  if (tbody) tbody.innerHTML = tableLoadingRows(10, "Loading learners…");
 
   // Guard against out-of-order responses: if the user switches the school
   // year (or a filter) again before this request finishes, an older,

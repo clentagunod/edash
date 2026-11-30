@@ -19,6 +19,7 @@ import { sf10EmailLearnerIds, type PreparedSf10Email } from '../lib/sf10-email';
 import { learnerTransferDirection } from '../lib/learner-transfer';
 import { makeCertificateFields, missingCertificateFields, missingRecordDocumentFields, isRecordDocumentKind, envelopeLearnerName, PRINTABLES, text, type CertificateFields, type CertificateKind, type CertificateLearner, type PrintableDocumentKind, type RecordDocumentKind } from '../lib/printables';
 import '../styles/pages/print-certificate.css';
+import { PrintStudioSkeletonRows, PrintStudioSkeletonSheet, PrintStudioSteps } from '../components/PrintStudioLoading';
 
 const PERSONAL_FIELDS: Array<[keyof CertificateFields, string]> = [
   ['studentName', 'Student name'], ['learnerId', 'Learner Reference Number (LRN)'],
@@ -262,6 +263,8 @@ export default function PrintCertificatePage({ kind }: { kind: PrintableDocument
   const missingFields = (value: CertificateFields) => recordKind ? missingRecordDocumentFields(kind, value) : missingCertificateFields(kind as CertificateKind, value, templateId);
   const currentMissing = missingFields(fields);
   const invalidBatch = batch.filter((entry) => missingFields(entry.fields).length);
+  // Until setup and the document template settings load, the preview would show an unstyled, empty template.
+  const previewLoading = !error && (!ready || (!preferencesReady && !preferencesError));
   const canOutput = ready && preferencesReady && signature.ready && !loading && !error && !busy && !invalidBatch.length;
   const grades = useMemo(() => [...new Set(students.map((student) => text(student.gradeLevel)))].filter(Boolean).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), [students]);
   const filtered = useMemo(() => students.filter((student) => (!grade || text(student.gradeLevel) === grade) &&
@@ -335,7 +338,7 @@ export default function PrintCertificatePage({ kind }: { kind: PrintableDocument
     }
   }
 
-  return <main className="certificate-app">
+  return <main className="certificate-app print-studio-enter">
     <header className="certificate-topbar">
       <div><span className="certificate-eyebrow">Printables</span><h1>{printable.title} print studio</h1><p>Choose students, review the information, and prepare your documents.</p></div>
       <div className="certificate-actions">
@@ -367,7 +370,7 @@ export default function PrintCertificatePage({ kind }: { kind: PrintableDocument
           <p className="certificate-hint">Click a name to review its details. Check students to print one document per page.</p>
           <div className="certificate-selection-actions"><button type="button" disabled={!filtered.length || loading} onClick={() => setSelectedIds((previous) => [...new Set([...previous, ...filtered.map((student) => student.learnerId)])])}>Select filtered</button><button type="button" disabled={!selectedIds.length} onClick={() => setSelectedIds([])}>Clear selection ({selectedIds.length})</button></div>
           <div className="certificate-student-list" aria-busy={loading}>
-            {loading ? <p role="status">Loading student records…</p> : filtered.map((student) => <div key={student.learnerId} className={`certificate-student ${activeId === student.learnerId ? 'is-active' : ''}`}>
+            {loading ? <div className="print-studio-list-loading" role="status"><p>Loading student records…</p><PrintStudioSkeletonRows count={5} /></div> : filtered.map((student) => <div key={student.learnerId} className={`certificate-student ${activeId === student.learnerId ? 'is-active' : ''}`}>
               <input type="checkbox" aria-label={`Print ${formatLearnerNameSurnameFirst(student)}`} checked={selectedIdSet.has(student.learnerId)} onChange={(event) => {
                 const checked = event.currentTarget.checked;
                 setSelectedIds((previous) => checked ? [...previous, student.learnerId] : previous.filter((id) => id !== student.learnerId));
@@ -403,11 +406,11 @@ export default function PrintCertificatePage({ kind }: { kind: PrintableDocument
         <div className="certificate-preview-info">
           <p>{width} × {height} mm · {batch.length} {recordKind ? (batch.length === 1 ? 'document' : 'documents') : (batch.length === 1 ? 'certificate' : 'certificates')} · {fields.studentName || 'Manual entry'}</p>
           <p className="certificate-hint">{kind === 'outgoing-envelope' ? 'Default: 241 × 105 mm. The original Word layout is 241.3 × 104.775 mm; both sizes are available.' : 'A4 portrait at 100% preserves the supplied template proportions.'} Size fits the document inside your margins; zoom affects only the preview. Print at 100% with browser headers and footers turned off. Word exports preserve the layout as an image.</p>
-          {currentMissing.length > 0 && <p className="certificate-validation" role="status">Complete the information: {currentMissing.join(', ')}. <button type="button" onClick={() => setTab('details')}>Edit information</button></p>}
+          {!previewLoading && currentMissing.length > 0 && <p className="certificate-validation" role="status">Complete the information: {currentMissing.join(', ')}. <button type="button" onClick={() => setTab('details')}>Edit information</button></p>}
           {selectedIds.length > 0 && invalidBatch.length > 0 && <p className="certificate-validation" role="status">{invalidBatch.length} selected {invalidBatch.length === 1 ? 'student needs' : 'students need'} more information. {invalidBatch.slice(0, 3).map((entry) => <button type="button" key={entry.id} onClick={() => { setActiveId(entry.id); setTab('details'); }}>{entry.fields.studentName || entry.id}</button>)}{invalidBatch.length > 3 ? '…' : ''}</p>}
         </div>
-        <div className="certificate-preview-stage" ref={stageRef}>
-          <div style={{ width: width * MM_TO_PX * previewScale, height: height * MM_TO_PX * previewScale, flexShrink: 0 }}><div style={{ transform: `scale(${previewScale})`, transformOrigin: 'top left' }}>{sheet(fields, !busy)}</div></div>
+        <div className="certificate-preview-stage" ref={stageRef} aria-busy={previewLoading}>
+          {previewLoading ? <div className="print-studio-preview-loading"><PrintStudioSteps step="records" /><p>Loading the document template…</p><PrintStudioSkeletonSheet landscape={orientation === 'landscape'} /></div> : <div style={{ width: width * MM_TO_PX * previewScale, height: height * MM_TO_PX * previewScale, flexShrink: 0 }}><div style={{ transform: `scale(${previewScale})`, transformOrigin: 'top left' }}>{sheet(fields, !busy)}</div></div>}
         </div>
       </section>
     </div>

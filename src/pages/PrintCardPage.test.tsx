@@ -225,3 +225,36 @@ describe('Card print studio', () => {
     expect(container.querySelector('.student-card-canvas-empty')?.textContent).toContain('Choose a learner');
   });
 });
+
+describe('Card print studio loading', () => {
+  it('shows placeholder learners and a placeholder card while learner records load', async () => {
+    Object.defineProperty(window, 'matchMedia', { configurable: true, value: vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })) });
+    vi.mocked(firestore.fsGetSchoolYears).mockResolvedValue([{ schoolYear: '2026-2027', isCurrent: true }] as never);
+    let finishLearners!: (rows: never) => void;
+    vi.mocked(firestore.fsGetLearners).mockImplementationOnce(() => new Promise((resolve) => { finishLearners = resolve as never; }) as never);
+    vi.mocked(firestore.fsGetSections).mockResolvedValue([]);
+    vi.mocked(firestore.fsGetGradeSubjectAssignments).mockResolvedValue({ grades: {}, subjects: [] } as never);
+    vi.mocked(firestore.fsGetGradeLevelGradingConfigurations).mockResolvedValue({ gradeLevels: {} } as never);
+    vi.mocked(firestore.fsGetGradeTermCount).mockResolvedValue(3);
+    vi.mocked(firestore.fsGetPassingThreshold).mockResolvedValue(75);
+    vi.mocked(firestore.fsGetRoundType).mockResolvedValue('none' as never);
+    vi.mocked(firestore.fsGetCardPrintingPreferences).mockResolvedValue({ activeTemplate: 'sf9', gradeTemplates: {}, attendanceMonths: ['Jun'], attendanceRows: [] } as never);
+    const container = document.createElement('div');
+    document.body.append(container);
+    const root = createRoot(container);
+    mountedRoots.push(root);
+    await act(async () => root.render(<PrintCardPage />));
+
+    const list = container.querySelector('.student-card-learner-list')!;
+    expect(list.querySelector('[role="status"]')?.textContent).toContain('Loading learners');
+    expect(list.querySelectorAll('.print-skeleton-row')).toHaveLength(5);
+    const preview = container.querySelector('.print-studio-preview-loading')!;
+    expect(preview.querySelector('.print-skeleton-sheet.is-landscape')).not.toBeNull();
+    expect(preview.querySelector('[aria-current="step"]')?.textContent).toBe('Loading records');
+
+    await act(async () => finishLearners([] as never));
+    expect(container.querySelector('.print-skeleton-row')).toBeNull();
+    expect(container.querySelector('.print-studio-preview-loading')).toBeNull();
+    expect(container.querySelector('.student-card-empty-preview')?.textContent).toContain('Choose a learner');
+  });
+});

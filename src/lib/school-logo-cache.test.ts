@@ -35,7 +35,21 @@ describe('public school logo caching', () => {
     expect(sources[0]).toMatch(/^data:image/);
     expect(new Set(sources).size).toBe(1);
     expect(fetchLogo).toHaveBeenCalledTimes(1);
-    expect(fetchLogo).toHaveBeenCalledWith(`${window.location.origin}/assets/school/logo.png`, expect.any(Object));
+    // Local logos are fetched as WebP first (the original is only tried if WebP is missing).
+    expect(fetchLogo).toHaveBeenCalledWith(`${window.location.origin}/assets/school/logo.webp`, expect.any(Object));
+  });
+
+  it('falls back to the original logo file when its WebP version is not there yet', async () => {
+    const fetchLogo = vi.fn()
+      .mockResolvedValueOnce(new Response('', { status: 404 }))
+      .mockResolvedValueOnce(imageResponse());
+    vi.stubGlobal('fetch', fetchLogo);
+    const { cachedSchoolLogoSource } = await import('./school-logo-cache');
+    expect(await cachedSchoolLogoSource('/assets/panag/logo.jpg')).toMatch(/^data:image/);
+    expect(fetchLogo.mock.calls.map(([url]) => url)).toEqual([
+      `${window.location.origin}/assets/panag/logo.webp`,
+      `${window.location.origin}/assets/panag/logo.jpg`,
+    ]);
   });
 
   it('shares pending downloads and completed bytes between repeated logo requests', async () => {

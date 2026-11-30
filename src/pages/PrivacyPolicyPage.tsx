@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useEffect } from 'react';
 import '../styles/pages/privacy-policy.css';
+import { showEdashFavicon } from '../lib/edash-favicon';
 
 const policySections = [
   {
@@ -96,8 +97,10 @@ export default function PrivacyPolicyPage() {
   useEffect(() => {
     const previousTitle = document.title;
     document.title = 'E-Dash — Privacy Policy';
+    const restoreFavicon = showEdashFavicon();
     return () => {
       document.title = previousTitle;
+      restoreFavicon();
     };
   }, []);
 
@@ -105,7 +108,7 @@ export default function PrivacyPolicyPage() {
     <main className="privacy-policy-page">
       <header className="privacy-policy-header">
         <Link className="privacy-policy-brand" to="/select-school" aria-label="E-Dash school selection">
-          <img src="/assets/edash/edash.png" alt="" width="42" height="42" />
+          <img src="/assets/edash/edash.webp" alt="" width="42" height="42" />
           <span>E-Dash</span>
         </Link>
         <Link className="privacy-policy-back" to="/select-school">Back to school selection</Link>

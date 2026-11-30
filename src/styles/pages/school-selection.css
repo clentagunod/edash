@@ -1,0 +1,872 @@
+/*
+ * Public homepage and school directory (src/pages/SchoolSelectionPage.tsx).
+ * Brand colors come from the E-Dash logo (base/brand.css). Mobile-first and
+ * scoped under .school-home so it overrides the legacy selection and dialog
+ * rules that still live in login.css. Media-query breakpoints are the only
+ * literal values, because custom properties cannot be used there.
+ */
+
+.school-home {
+  --school-accent: var(--brand-600);
+  --topbar-height: calc(var(--touch-min) + var(--space-5));
+  min-height: 100vh;
+  background: var(--brand-surface);
+  color: var(--brand-ink-soft);
+  font-size: var(--text-md);
+  line-height: var(--leading-normal);
+}
+
+.school-home .school-information-inner {
+  width: min(var(--content-max), calc(100% - var(--space-5) * 2));
+  margin-inline: auto;
+}
+
+.school-home :focus-visible { outline: var(--border-2) solid var(--brand-600); outline-offset: var(--space-1); }
+
+/* ---- Skip link --------------------------------------------------------- */
+.school-home-skip {
+  position: fixed;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 40;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--brand-950);
+  color: var(--brand-on-dark);
+  font-weight: 700;
+  transform: translateY(-200%);
+}
+.school-home-skip:focus-visible { transform: none; }
+
+/* ---- Buttons and links (solid; the gradient stays on surfaces) --------- */
+.school-home-button {
+  display: inline-flex;
+  min-height: var(--touch-min);
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-5);
+  border: var(--border-1) solid transparent;
+  border-radius: var(--radius-pill);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: var(--leading-tight);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-base) var(--ease-standard),
+    transform var(--motion-base) var(--ease-spring);
+}
+.school-home-button svg { width: var(--size-icon); height: var(--size-icon); flex: none; transition: transform var(--motion-base) var(--ease-spring); }
+.school-home-button:hover:not(:disabled) { transform: translateY(calc(var(--space-1) * -0.5)); }
+.school-home-button:active:not(:disabled) { transform: scale(.97); }
+.school-home-button:disabled { cursor: not-allowed; opacity: .6; }
+.school-home-button--primary { background: var(--brand-800); color: var(--brand-on-dark); }
+.school-home-button--primary:hover:not(:disabled) { background: var(--brand-900); box-shadow: var(--brand-shadow); }
+.school-home-button--secondary { border-color: var(--brand-line); background: var(--brand-card); color: var(--brand-800); }
+.school-home-button--secondary:hover:not(:disabled) { border-color: var(--brand-500); background: var(--brand-50); }
+.school-home-button--quiet { background: transparent; color: var(--brand-ink-soft); }
+.school-home-button--quiet:hover:not(:disabled) { background: var(--brand-50); color: var(--brand-ink); }
+.school-home-button--ghost { border-color: var(--brand-on-dark-soft); background: transparent; color: var(--brand-on-dark); }
+.school-home-button--ghost:hover:not(:disabled) { border-color: var(--brand-on-dark); background: var(--brand-on-dark); color: var(--brand-900); }
+
+.school-home-spinner {
+  display: inline-block;
+  width: var(--text-md);
+  height: var(--text-md);
+  flex: none;
+  border: var(--border-2) solid currentColor;
+  border-right-color: transparent;
+  border-radius: var(--radius-pill);
+  animation: school-home-spin calc(var(--motion-slow) * 2) linear infinite;
+}
+.school-home-button .school-home-spinner { display: none; }
+.school-home-button.is-loading .school-home-spinner { display: inline-block; }
+.school-home-button.is-loading { cursor: wait; opacity: 1; }
+
+.school-home-text-link {
+  position: relative;
+  display: inline-flex;
+  min-height: var(--touch-min);
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brand-700);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.school-home-text-link::after {
+  position: absolute;
+  right: 0;
+  bottom: var(--space-2);
+  left: 0;
+  height: var(--border-2);
+  border-radius: var(--radius-pill);
+  background: var(--brand-gradient-ring);
+  content: "";
+  transform: scaleX(.35);
+  transform-origin: left;
+  transition: transform var(--motion-base) var(--ease-standard);
+}
+.school-home-text-link:hover::after,
+.school-home-text-link:focus-visible::after { transform: scaleX(1); }
+
+/* ---- Top bar: transparent over the hero, solid once scrolled ------------ */
+.school-home-topbar {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 30;
+  border-bottom: var(--border-1) solid transparent;
+  background: transparent;
+  color: var(--brand-on-dark);
+  transition: background-color var(--motion-base) var(--ease-standard), box-shadow var(--motion-base) var(--ease-standard), border-color var(--motion-base) var(--ease-standard);
+}
+.school-home-topbar[data-scrolled="true"] {
+  border-bottom-color: var(--brand-line);
+  background: var(--brand-card);
+  box-shadow: var(--brand-shadow);
+  color: var(--brand-ink);
+}
+.school-home-topbar-inner {
+  display: flex;
+  width: min(var(--content-max), calc(100% - var(--space-5) * 2));
+  min-height: var(--topbar-height);
+  align-items: center;
+  gap: var(--space-4);
+  margin-inline: auto;
+}
+.school-home-brand {
+  display: inline-flex;
+  min-height: var(--touch-min);
+  align-items: center;
+  gap: var(--space-3);
+  margin-right: auto;
+  color: inherit;
+  font-size: var(--text-lg);
+  font-weight: 800;
+  letter-spacing: var(--tracking-tight);
+}
+.school-home-brand img {
+  width: var(--size-logo-sm);
+  height: var(--size-logo-sm);
+  padding: var(--space-1);
+  border-radius: var(--radius-md);
+  background: var(--brand-card);
+  transition: transform var(--motion-slow) var(--ease-spring);
+}
+.school-home-brand:hover img { transform: rotate(-8deg) scale(1.06); }
+.school-home-nav { display: none; }
+.school-home-topbar .school-home-button { padding-inline: var(--space-4); }
+.school-home-topbar[data-scrolled="true"] .school-home-button--ghost { border-color: var(--brand-line); color: var(--brand-800); }
+.school-home-topbar[data-scrolled="true"] .school-home-button--ghost:hover:not(:disabled) { border-color: var(--brand-800); background: var(--brand-800); color: var(--brand-on-dark); }
+
+/* ---- Hero: the logo gradient with drifting arrow trails ------------------ */
+.school-home .school-information { background: transparent; color: var(--brand-ink-soft); }
+.school-home .school-information h1,
+.school-home .school-information h2 {
+  max-width: var(--content-readable);
+  margin: 0;
+  color: var(--brand-ink);
+  font-weight: 800;
+  letter-spacing: var(--tracking-tight);
+  line-height: var(--leading-tight);
+}
+.school-home .school-information h2 { font-size: var(--text-3xl); }
+
+.school-home-hero {
+  position: relative;
+  overflow: hidden;
+  padding: calc(var(--topbar-height) + var(--space-8)) 0 calc(var(--space-9) + var(--space-6));
+  background: var(--brand-gradient);
+  color: var(--brand-on-dark);
+}
+.school-home-hero-art { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.school-home-trail-start { stop-color: var(--brand-mint); stop-opacity: 0; }
+.school-home-trail-end { stop-color: var(--brand-aqua); stop-opacity: .95; }
+.school-home-trail {
+  fill: none;
+  stroke: url(#schoolHomeTrail);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 260 520;
+  animation: school-home-trail var(--motion-ambient) linear infinite;
+}
+.school-home-trail--a { stroke-width: 3; opacity: .7; }
+.school-home-trail--b { stroke-width: 2; opacity: .4; animation-duration: calc(var(--motion-ambient) * 1.4); animation-delay: calc(var(--motion-ambient) * -0.35); }
+.school-home-trail--c { stroke-width: 1.5; opacity: .3; animation-duration: calc(var(--motion-ambient) * 0.8); animation-delay: calc(var(--motion-ambient) * -0.6); }
+.school-home-arrow { fill: var(--brand-aqua); opacity: .55; transform-box: fill-box; transform-origin: center; animation: school-home-arrow calc(var(--motion-ambient) / 4) var(--ease-standard) infinite alternate; }
+
+.school-home-hero-inner { position: relative; }
+.school-home .school-home-hero h1 {
+  color: var(--brand-on-dark);
+  font-size: var(--text-display);
+  animation: school-home-rise var(--motion-reveal) var(--ease-standard) both;
+}
+.school-home-highlight {
+  background: var(--brand-gradient-highlight);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.school-home-lead {
+  margin-top: var(--space-4);
+  color: var(--brand-on-dark-soft);
+  font-size: var(--text-lg);
+  animation: school-home-rise var(--motion-reveal) var(--ease-standard) var(--motion-fast) both;
+}
+
+/* ---- Directory panel overlapping the hero ------------------------------- */
+.school-home-directory {
+  position: relative;
+  z-index: 1;
+  margin-top: calc((var(--space-9) + var(--space-2)) * -1);
+  padding-bottom: var(--space-8);
+  scroll-margin-top: var(--space-9);
+}
+.school-home-directory:focus { outline: none; }
+
+.school-directory-panel {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border: var(--border-1) solid var(--brand-line);
+  border-radius: var(--radius-xl);
+  background: var(--brand-card);
+  box-shadow: var(--brand-shadow-lift);
+  animation: school-home-rise var(--motion-reveal) var(--ease-standard) calc(var(--motion-fast) * 2) both;
+}
+.school-directory-stat { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); color: var(--brand-ink-soft); font-size: var(--text-sm); }
+.school-directory-stat strong { color: var(--brand-ink); font-size: var(--text-xl); font-variant-numeric: tabular-nums; }
+.school-directory-stat-dot { width: var(--space-1); height: var(--space-1); margin-inline: var(--space-1); border-radius: var(--radius-pill); background: var(--brand-400); align-self: center; }
+.school-directory-stat-placeholder { color: var(--brand-ink-soft); }
+
+.school-directory-search {
+  display: flex;
+  min-height: calc(var(--touch-min) + var(--space-3));
+  align-items: center;
+  gap: var(--space-3);
+  padding-inline: var(--space-4) var(--space-1);
+  border: var(--border-1) solid var(--brand-line);
+  border-radius: var(--radius-lg);
+  background: var(--brand-surface);
+  color: var(--brand-700);
+  transition: border-color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-base) var(--ease-standard), background-color var(--motion-fast) var(--ease-standard);
+}
+.school-directory-search:hover:not(.is-disabled) { border-color: var(--brand-200); }
+.school-directory-search:focus-within { border-color: var(--brand-600); background: var(--brand-card); box-shadow: 0 0 0 var(--space-1) var(--brand-100); }
+.school-directory-search.is-disabled { opacity: .7; }
+.school-directory-search > svg { width: var(--size-icon-lg); height: var(--size-icon-lg); flex: none; }
+.school-directory-search input {
+  min-width: 0;
+  flex: 1;
+  min-height: var(--touch-min);
+  border: 0;
+  background: transparent;
+  color: var(--brand-ink);
+  font: inherit;
+  font-size: var(--text-md);
+  outline: none;
+}
+.school-directory-search input::placeholder { color: var(--brand-ink-soft); opacity: .8; }
+.school-directory-search input::-webkit-search-cancel-button { display: none; }
+.school-directory-clear {
+  display: grid;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  flex: none;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--brand-ink-soft);
+  cursor: pointer;
+  transition: background-color var(--motion-fast) var(--ease-standard), transform var(--motion-base) var(--ease-spring);
+}
+.school-directory-clear:hover { background: var(--brand-100); color: var(--brand-ink); transform: rotate(90deg); }
+.school-directory-clear svg { width: var(--size-icon); height: var(--size-icon); }
+
+.school-directory-filters { position: relative; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.school-directory-filter-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: var(--radius-pill);
+  background: var(--brand-800);
+  box-shadow: var(--brand-shadow);
+  pointer-events: none;
+  transition: transform var(--motion-slow) var(--ease-spring), width var(--motion-slow) var(--ease-spring), height var(--motion-slow) var(--ease-spring);
+}
+.school-directory-filter {
+  position: relative;
+  display: inline-flex;
+  min-height: var(--touch-min);
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border: var(--border-1) solid var(--brand-line);
+  border-radius: var(--radius-pill);
+  background: var(--brand-card);
+  color: var(--brand-ink);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard), color var(--motion-base) var(--ease-standard);
+}
+.school-directory-filter:hover:not(:disabled):not([aria-pressed="true"]) { border-color: var(--brand-200); background: var(--brand-50); }
+.school-directory-filter[aria-pressed="true"] { border-color: var(--brand-800); background: var(--brand-800); color: var(--brand-on-dark); }
+.has-indicator .school-directory-filter[aria-pressed="true"] { border-color: transparent; background: transparent; }
+.school-directory-filter:disabled { cursor: not-allowed; opacity: .6; }
+.school-directory-filter-count {
+  min-width: var(--space-5);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--brand-100);
+  color: var(--brand-800);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  transition: background-color var(--motion-base) var(--ease-standard), color var(--motion-base) var(--ease-standard);
+}
+.school-directory-filter[aria-pressed="true"] .school-directory-filter-count { background: var(--brand-950); color: var(--brand-mint); }
+
+.school-directory-summary { min-height: calc(var(--text-sm) * 1.6); margin: var(--space-6) 0 var(--space-3); color: var(--brand-ink-soft); font-size: var(--text-sm); }
+.school-directory-alert {
+  margin-bottom: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-1) solid var(--brand-danger);
+  border-radius: var(--radius-md);
+  background: var(--brand-danger-surface);
+  color: var(--brand-ink);
+  font-size: var(--text-sm);
+}
+
+/* ---- School cards ------------------------------------------------------- */
+.school-directory-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-min)), 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.school-directory-grid > li {
+  display: flex;
+  animation: school-home-rise var(--motion-reveal) var(--ease-standard) both;
+  animation-delay: calc(var(--stagger, 0) * var(--motion-fast) / 3);
+}
+.school-card {
+  position: relative;
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-5);
+  overflow: hidden;
+  border: var(--border-1) solid var(--brand-line);
+  border-radius: var(--radius-xl);
+  background: var(--brand-card);
+  box-shadow: var(--brand-shadow);
+  color: var(--brand-ink-soft);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform var(--motion-slow) var(--ease-spring), box-shadow var(--motion-slow) var(--ease-standard), border-color var(--motion-base) var(--ease-standard);
+}
+/* Gradient ring that fades in on hover and keyboard focus. */
+.school-card::before {
+  position: absolute;
+  inset: 0;
+  padding: var(--border-2);
+  border-radius: inherit;
+  background: var(--brand-gradient-ring);
+  content: "";
+  opacity: 0;
+  pointer-events: none;
+  -webkit-mask: linear-gradient(currentColor 0 0) content-box, linear-gradient(currentColor 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(currentColor 0 0) content-box exclude, linear-gradient(currentColor 0 0);
+  transition: opacity var(--motion-base) var(--ease-standard);
+}
+/* The school's own color: a short stripe that runs the full width on hover. */
+.school-card::after {
+  position: absolute;
+  top: 0;
+  left: var(--space-5);
+  width: var(--space-7);
+  height: var(--border-accent);
+  border-radius: 0 0 var(--radius-pill) var(--radius-pill);
+  background: var(--school-accent);
+  content: "";
+  transition: left var(--motion-slow) var(--ease-standard), width var(--motion-slow) var(--ease-standard), border-radius var(--motion-slow) var(--ease-standard);
+}
+.school-card:hover:not(:disabled),
+.school-card:focus-visible { border-color: transparent; box-shadow: var(--brand-shadow-lift); transform: translateY(calc(var(--space-1) * -1.5)); }
+.school-card:hover:not(:disabled)::before,
+.school-card:focus-visible::before { opacity: 1; }
+.school-card:hover:not(:disabled)::after,
+.school-card:focus-visible::after { left: 0; width: 100%; border-radius: 0; }
+.school-card:active:not(:disabled) { transform: translateY(0) scale(.99); }
+.school-card:focus-visible { outline: none; }
+.school-card:disabled { cursor: wait; }
+.school-card:disabled:not(.is-opening) { opacity: .5; }
+.school-card.is-opening::before { opacity: 1; }
+
+.school-card-top { display: flex; width: 100%; align-items: flex-start; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-2); }
+.school-card .school-card-logo {
+  width: var(--size-logo-lg);
+  height: var(--size-logo-lg);
+  flex: none;
+  border: var(--border-1) solid var(--brand-line);
+  border-radius: var(--radius-lg);
+  background: var(--brand-50);
+  color: var(--brand-800);
+  transition: transform var(--motion-slow) var(--ease-spring);
+}
+.school-card .school-card-logo img { width: 100%; height: 100%; background: var(--brand-card); }
+.school-card .school-logo-initials { font-size: var(--text-sm); }
+.school-card:hover:not(:disabled) .school-card-logo { transform: scale(1.08) rotate(-4deg); }
+.school-card-name { color: var(--brand-ink); font-size: var(--text-lg); font-weight: 700; line-height: var(--leading-tight); }
+.school-card-name--sub { color: var(--brand-ink-soft); font-size: var(--text-sm); font-weight: 600; }
+
+/* The school's project name: a highlighter stroke that floods with the logo's deep teal on hover.
+   Large bold text keeps white-on-teal and ink-on-mint above WCAG AA. */
+.school-card-project { color: var(--brand-ink); font-size: var(--text-xl); font-weight: 800; letter-spacing: var(--tracking-tight); line-height: var(--leading-tight); }
+.school-card-project-text {
+  margin-inline: calc(var(--space-1) * -1);
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  background-image: linear-gradient(90deg, var(--brand-900), var(--brand-700)), linear-gradient(var(--brand-100), var(--brand-100));
+  background-position: 0 100%, 0 100%;
+  background-repeat: no-repeat;
+  background-size: 100% 0%, 100% 42%;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  transition: background-size var(--motion-slow) var(--ease-standard), color var(--motion-base) var(--ease-standard);
+}
+.school-card:hover:not(:disabled) .school-card-project-text,
+.school-card:focus-visible .school-card-project-text,
+.school-card.is-opening .school-card-project-text { background-size: 100% 100%, 100% 42%; color: var(--brand-on-dark); }
+.school-card-badge {
+  display: inline-flex;
+  padding: var(--space-1) var(--space-3);
+  border: var(--border-1) solid var(--brand-100);
+  border-radius: var(--radius-pill);
+  background: var(--brand-50);
+  color: var(--brand-800);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+.school-card-badge--recent { border-color: var(--brand-800); background: var(--brand-800); color: var(--brand-on-dark); }
+.school-card-meta { color: var(--brand-ink-soft); font-size: var(--text-sm); }
+.school-card-tagline {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--brand-ink-soft);
+  font-size: var(--text-sm);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.school-card-action {
+  display: inline-flex;
+  min-height: var(--touch-min);
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: auto;
+  padding-top: var(--space-2);
+  color: var(--brand-700);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.school-card-action svg { width: var(--size-icon); height: var(--size-icon); transition: transform var(--motion-base) var(--ease-spring); }
+.school-card:hover:not(:disabled) .school-card-action svg { transform: translateX(var(--space-2)); }
+
+.school-card--skeleton { min-height: calc(var(--card-min) * .75); cursor: default; }
+.school-card--skeleton::after { display: none; }
+.school-card--skeleton span {
+  display: block;
+  border-radius: var(--radius-md);
+  background: linear-gradient(90deg, var(--brand-50), var(--brand-100), var(--brand-50));
+  background-size: 200% 100%;
+  animation: school-home-shimmer calc(var(--motion-slow) * 4) linear infinite;
+}
+.school-card-skeleton-logo { width: var(--size-logo-lg); height: var(--size-logo-lg); margin-bottom: var(--space-3); }
+.school-card-skeleton-line { width: 80%; height: var(--space-4); }
+.school-card-skeleton-line.is-short { width: 45%; }
+
+.school-directory-state {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-5);
+  border: var(--border-1) dashed var(--brand-200);
+  border-radius: var(--radius-xl);
+  background: var(--brand-card);
+  animation: school-home-rise var(--motion-reveal) var(--ease-standard) both;
+}
+.school-home .school-directory-state h3 { color: var(--brand-ink); font-size: var(--text-xl); }
+.school-directory-state p { max-width: var(--content-readable); color: var(--brand-ink-soft); }
+
+.school-directory-more { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); margin-top: var(--space-5); color: var(--brand-ink-soft); font-size: var(--text-sm); }
+
+.school-home-directory-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-5); margin-top: var(--space-6); }
+.school-home-register-note { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2); color: var(--brand-ink-soft); font-size: var(--text-sm); }
+.school-home .school-privacy-note { margin: 0; color: var(--brand-ink-soft); font-size: var(--text-xs); text-align: left; }
+.school-home .school-privacy-note a { color: var(--brand-700); font-weight: 700; text-decoration: underline; text-underline-offset: var(--space-1); }
+
+/* ---- Story, about, FAQ -------------------------------------------------- */
+.school-home [data-reveal] { transition: opacity var(--motion-reveal) var(--ease-standard), transform var(--motion-reveal) var(--ease-standard); }
+.school-home [data-reveal="hidden"] { opacity: 0; transform: translateY(var(--space-6)); }
+
+.school-home .school-story,
+.school-home .school-about,
+.school-home .school-faq { position: relative; overflow: visible; padding-block: var(--space-8); scroll-margin-top: var(--space-9); }
+.school-home .school-story { background: var(--brand-gradient-soft); }
+.school-home .school-about { border-block: var(--border-1) solid var(--brand-line); background: var(--brand-50); }
+.school-home .school-faq { background: var(--brand-surface); }
+.school-home .school-story:focus,
+.school-home .school-faq:focus { outline: none; }
+
+.school-home .school-story-grid { display: grid; grid-template-columns: 1fr; gap: var(--space-4); margin-top: var(--space-6); }
+.school-home .school-story-card {
+  min-height: 0;
+  padding: var(--space-5);
+  border: var(--border-1) solid var(--brand-line);
+  border-radius: var(--radius-xl);
+  background: var(--brand-card);
+  box-shadow: none;
+  transition: transform var(--motion-slow) var(--ease-spring), box-shadow var(--motion-slow) var(--ease-standard), border-color var(--motion-base) var(--ease-standard);
+}
+.school-home .school-story-card:hover { border-color: var(--brand-200); box-shadow: var(--brand-shadow-lift); transform: translateY(calc(var(--space-1) * -1)); }
+.school-story-icon {
+  display: inline-grid;
+  width: var(--size-logo-lg);
+  height: var(--size-logo-lg);
+  place-items: center;
+  border-radius: var(--radius-lg);
+  background: var(--brand-gradient);
+  color: var(--brand-on-dark);
+  transition: transform var(--motion-slow) var(--ease-spring);
+}
+.school-story-icon svg { width: var(--size-icon-lg); height: var(--size-icon-lg); }
+.school-home .school-story-card:hover .school-story-icon { transform: rotate(-6deg) scale(1.08); }
+.school-home .school-story-card h3 { margin: var(--space-4) 0 var(--space-1); color: var(--brand-ink); font-size: var(--text-lg); letter-spacing: 0; }
+.school-home .school-story-card p { margin: 0; color: var(--brand-ink-soft); font-size: var(--text-sm); line-height: var(--leading-normal); }
+
+.school-home .school-about-layout { display: grid; grid-template-columns: 1fr; align-items: center; gap: var(--space-6); }
+.school-home .school-about-list { display: grid; gap: var(--space-3); margin: var(--space-5) 0 0; padding: 0; list-style: none; }
+.school-home .school-about-list li {
+  display: flex;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: var(--border-1) solid var(--brand-line);
+  border-radius: var(--radius-lg);
+  background: var(--brand-card);
+  transition: transform var(--motion-base) var(--ease-spring), border-color var(--motion-base) var(--ease-standard);
+}
+.school-home .school-about-list li:hover { border-color: var(--brand-200); transform: translateX(var(--space-1)); }
+.school-home .school-about-list li > span { display: grid; width: var(--size-logo-sm); height: var(--size-logo-sm); flex: none; place-items: center; border-radius: var(--radius-pill); background: var(--brand-100); color: var(--brand-800); }
+.school-home .school-about-list li > span svg { width: var(--size-icon); height: var(--size-icon); }
+.school-home .school-about-list strong { color: var(--brand-ink); font-size: var(--text-md); }
+.school-home .school-about-list p { margin: var(--space-1) 0 0; color: var(--brand-ink-soft); font-size: var(--text-sm); line-height: var(--leading-normal); }
+
+.school-home-media:empty { display: none; }
+.school-home-media {
+  overflow: hidden;
+  padding: var(--border-2);
+  border-radius: var(--radius-xl);
+  background: var(--brand-gradient-ring);
+  box-shadow: var(--brand-shadow-lift);
+  transition: transform var(--motion-slow) var(--ease-spring);
+}
+.school-home-media:hover { transform: scale(1.01); }
+.school-home .school-home-media .school-preview-video,
+.school-home .school-home-media .school-video-placeholder {
+  display: flex;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+  aspect-ratio: 16 / 10;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: calc(var(--radius-xl) - var(--border-2));
+  background: var(--brand-900);
+  box-shadow: none;
+  color: var(--brand-on-dark);
+  object-fit: cover;
+}
+
+.school-home .school-faq-list { display: grid; gap: var(--space-3); max-width: var(--content-readable); margin-top: var(--space-6); }
+.school-home .school-faq-list details {
+  overflow: hidden;
+  border: var(--border-1) solid var(--brand-line);
+  border-radius: var(--radius-lg);
+  background: var(--brand-card);
+  transition: border-color var(--motion-base) var(--ease-standard), box-shadow var(--motion-base) var(--ease-standard);
+}
+.school-home .school-faq-list details:hover,
+.school-home .school-faq-list details[open] { border-color: var(--brand-200); box-shadow: var(--brand-shadow); }
+.school-home .school-faq-list summary {
+  position: relative;
+  display: flex;
+  min-height: var(--touch-min);
+  align-items: center;
+  padding: var(--space-4) calc(var(--space-7) + var(--space-2)) var(--space-4) var(--space-5);
+  color: var(--brand-ink);
+  font-size: var(--text-md);
+  font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+}
+.school-home .school-faq-list summary::after,
+.school-home .school-faq-list details[open] summary::after {
+  right: var(--space-5);
+  color: var(--brand-700);
+  content: "+";
+  font-size: var(--text-xl);
+  transition: transform var(--motion-base) var(--ease-spring);
+}
+.school-home .school-faq-list details[open] summary::after { transform: translateY(-50%) rotate(45deg); }
+.school-home .school-faq-list details p {
+  max-width: var(--content-readable);
+  margin: 0 var(--space-5) var(--space-5);
+  color: var(--brand-ink-soft);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+.school-home .school-faq-list details[open] p { animation: school-home-rise var(--motion-slow) var(--ease-standard) both; }
+
+.school-home .school-selection-footer {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-6) max(var(--space-5), calc((100% - var(--content-max)) / 2));
+  border-top: 0;
+  background: var(--brand-950);
+  color: var(--brand-on-dark-soft);
+  font-size: var(--text-sm);
+}
+.school-home .school-selection-footer a { display: inline-flex; min-height: var(--touch-min); align-items: center; color: var(--brand-mint); font-weight: 700; text-decoration: underline; text-underline-offset: var(--space-1); }
+.school-home .school-selection-footer a:hover { color: var(--brand-on-dark); }
+.school-home .school-selection-footer p a { min-height: 0; }
+
+/* ---- Registration request dialog ---------------------------------------- */
+.school-home .school-registration-dialog {
+  width: 100%;
+  max-width: 100%;
+  max-height: calc(100svh - var(--space-6));
+  margin: auto 0 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  background: var(--brand-card);
+  box-shadow: var(--brand-shadow-lift);
+  color: var(--brand-ink-soft);
+}
+.school-home .school-registration-dialog[open] { animation: school-home-sheet var(--motion-slow) var(--ease-standard); }
+.school-home .school-registration-dialog::backdrop { background: var(--brand-backdrop); backdrop-filter: none; animation: school-home-fade var(--motion-base) var(--ease-standard); }
+.school-registration-shell { position: relative; display: grid; max-height: inherit; overflow-y: auto; }
+
+.school-registration-aside {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  padding: var(--space-5) var(--space-5) var(--space-4);
+  background: var(--brand-gradient);
+  color: var(--brand-on-dark);
+}
+.school-registration-aside img { width: var(--size-logo-sm); height: var(--size-logo-sm); padding: var(--space-1); border-radius: var(--radius-md); background: var(--brand-card); }
+.school-home .school-registration-aside h2 { margin-top: var(--space-2); color: var(--brand-on-dark); font-size: var(--text-2xl); font-weight: 800; letter-spacing: var(--tracking-tight); }
+.school-registration-aside p { color: var(--brand-on-dark-soft); }
+.school-registration-timeline { display: none; margin: var(--space-5) 0 0; padding: 0; list-style: none; }
+.school-registration-timeline li { position: relative; display: flex; gap: var(--space-3); padding-bottom: var(--space-5); }
+.school-registration-timeline li:last-child { padding-bottom: 0; }
+.school-registration-timeline li:not(:last-child)::before {
+  position: absolute;
+  top: var(--size-logo-sm);
+  bottom: 0;
+  left: calc(var(--size-logo-sm) / 2 - var(--border-1));
+  width: var(--border-2);
+  background: var(--brand-on-dark-soft);
+  content: "";
+  opacity: .35;
+}
+.school-registration-timeline li > span {
+  display: grid;
+  width: var(--size-logo-sm);
+  height: var(--size-logo-sm);
+  flex: none;
+  place-items: center;
+  border: var(--border-1) solid var(--brand-on-dark-soft);
+  border-radius: var(--radius-pill);
+  color: var(--brand-on-dark);
+}
+.school-registration-timeline li > span svg { width: var(--size-icon); height: var(--size-icon); }
+.school-registration-timeline li.is-current > span { border-color: var(--brand-aqua); background: var(--brand-aqua); color: var(--brand-950); }
+.school-registration-timeline strong { display: block; color: var(--brand-on-dark); font-size: var(--text-sm); line-height: var(--size-logo-sm); }
+.school-registration-timeline small { display: block; margin-top: calc(var(--space-2) * -1); color: var(--brand-on-dark-soft); font-size: var(--text-xs); }
+
+.school-registration-main { padding: var(--space-5); }
+.school-home .school-registration-close {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  display: grid;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--brand-on-dark);
+  cursor: pointer;
+  transition: background-color var(--motion-fast) var(--ease-standard), transform var(--motion-base) var(--ease-spring);
+}
+.school-home .school-registration-close:hover { background: var(--brand-950); transform: rotate(90deg); }
+.school-home .school-registration-close svg { width: var(--size-icon); height: var(--size-icon); }
+
+.school-home .school-registration-form { padding: 0; }
+.school-registration-form[hidden],
+.school-registration-success[hidden] { display: none; }
+.school-registration-group { display: grid; gap: var(--space-3); margin: 0 0 var(--space-5); padding: 0; border: 0; min-width: 0; }
+.school-registration-group legend { margin-bottom: var(--space-3); padding: 0; color: var(--brand-ink); font-size: var(--text-md); font-weight: 800; }
+.school-registration-field label { display: block; margin-bottom: var(--space-1); color: var(--brand-ink); font-size: var(--text-sm); font-weight: 600; }
+.school-registration-field input {
+  width: 100%;
+  min-height: var(--touch-min);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-1) solid var(--brand-line);
+  border-radius: var(--radius-md);
+  background: var(--brand-surface);
+  color: var(--brand-ink);
+  font: inherit;
+  font-size: var(--text-md);
+  transition: border-color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-base) var(--ease-standard), background-color var(--motion-fast) var(--ease-standard);
+}
+.school-registration-field input::placeholder { color: var(--brand-ink-soft); opacity: .65; }
+.school-registration-field input:hover { border-color: var(--brand-200); }
+.school-registration-field input:focus { border-color: var(--brand-600); background: var(--brand-card); box-shadow: 0 0 0 var(--space-1) var(--brand-100); outline: none; }
+.school-registration-field input:user-invalid { border-color: var(--brand-danger); background: var(--brand-danger-surface); }
+.school-home .school-registration-privacy-note { margin: 0 0 var(--space-4); }
+.school-home .school-registration-status {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-1) solid var(--brand-danger);
+  border-radius: var(--radius-md);
+  background: var(--brand-danger-surface);
+  color: var(--brand-ink);
+  font-size: var(--text-sm);
+}
+.school-home .school-registration-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); padding-top: 0; }
+
+.school-registration-success { display: grid; justify-items: start; gap: var(--space-3); padding-block: var(--space-6); }
+.school-registration-success-icon {
+  display: grid;
+  width: calc(var(--size-logo-lg) * 1.25);
+  height: calc(var(--size-logo-lg) * 1.25);
+  place-items: center;
+  border-radius: var(--radius-pill);
+  background: var(--brand-gradient);
+  color: var(--brand-on-dark);
+  animation: school-home-pop var(--motion-reveal) var(--ease-spring) both;
+}
+.school-registration-success-icon svg { width: var(--size-icon-lg); height: var(--size-icon-lg); }
+.school-home .school-registration-success h3 { color: var(--brand-ink); font-size: var(--text-2xl); font-weight: 800; letter-spacing: var(--tracking-tight); }
+.school-home .school-registration-success h3:focus { outline: none; }
+.school-registration-success p { max-width: var(--content-readable); color: var(--brand-ink-soft); }
+
+/* ---- Larger screens ------------------------------------------------------ */
+@media (min-width: 34em) {
+  .school-registration-group { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .school-registration-group legend { grid-column: 1 / -1; }
+  .school-registration-field--wide { grid-column: 1 / -1; }
+}
+
+@media (min-width: 40em) {
+  .school-home .school-story-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .school-home .school-selection-footer { flex-direction: row; align-items: center; justify-content: space-between; }
+  .school-directory-panel { padding: var(--space-6); }
+}
+
+@media (min-width: 48em) {
+  .school-home .school-registration-dialog {
+    width: min(var(--dialog-max), calc(100% - var(--space-6) * 2));
+    margin: auto;
+    border-radius: var(--radius-xl);
+  }
+  .school-home .school-registration-dialog[open] { animation: school-home-pop var(--motion-slow) var(--ease-spring); }
+  .school-registration-shell { grid-template-columns: minmax(0, var(--dialog-aside)) minmax(0, 1fr); }
+  .school-registration-aside { padding: var(--space-6); }
+  .school-registration-timeline { display: block; }
+  .school-registration-main { padding: var(--space-6); padding-top: calc(var(--space-6) + var(--space-5)); }
+  .school-home .school-registration-close { color: var(--brand-ink-soft); }
+  .school-home .school-registration-close:hover { background: var(--brand-50); color: var(--brand-ink); }
+}
+
+@media (min-width: 54em) {
+  .school-home-nav { display: flex; gap: var(--space-1); }
+  .school-home-nav a {
+    position: relative;
+    display: inline-flex;
+    min-height: var(--touch-min);
+    align-items: center;
+    padding-inline: var(--space-3);
+    color: inherit;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    opacity: .85;
+    transition: opacity var(--motion-fast) var(--ease-standard);
+  }
+  .school-home-nav a::after {
+    position: absolute;
+    right: var(--space-3);
+    bottom: var(--space-2);
+    left: var(--space-3);
+    height: var(--border-2);
+    border-radius: var(--radius-pill);
+    background: var(--brand-aqua);
+    content: "";
+    transform: scaleX(0);
+    transition: transform var(--motion-base) var(--ease-standard);
+  }
+  .school-home-nav a:hover { opacity: 1; }
+  .school-home-nav a:hover::after { transform: scaleX(1); }
+  .school-home-topbar[data-scrolled="true"] .school-home-nav a::after { background: var(--brand-600); }
+}
+
+/* Matches the 860px breakpoint where the page starts rendering the intro video. */
+@media (min-width: 53.8125em) {
+  .school-home .school-about-layout { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: var(--space-8); }
+}
+
+/* ---- Motion -------------------------------------------------------------- */
+@keyframes school-home-rise { from { opacity: 0; transform: translateY(var(--space-4)); } to { opacity: 1; transform: none; } }
+@keyframes school-home-fade { from { opacity: 0; } }
+@keyframes school-home-pop { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes school-home-sheet { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes school-home-spin { to { transform: rotate(360deg); } }
+@keyframes school-home-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@keyframes school-home-trail { from { stroke-dashoffset: 780; } to { stroke-dashoffset: 0; } }
+@keyframes school-home-arrow { from { opacity: .35; transform: translate(0, 0); } to { opacity: .75; transform: translate(var(--space-2), calc(var(--space-2) * -1)); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .school-home *,
+  .school-home *::before,
+  .school-home *::after { animation: none !important; transition: none !important; }
+  .school-home [data-reveal="hidden"] { opacity: 1; transform: none; }
+  .school-card:hover:not(:disabled),
+  .school-home-button:hover:not(:disabled) { transform: none; }
+}

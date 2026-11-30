@@ -1,82 +1,224 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-const mocks = vi.hoisted(() => ({ directory: vi.fn(), stored: vi.fn(), signOut: vi.fn(), store: vi.fn(), clearSession: vi.fn() }));
+const mocks = vi.hoisted(() => ({ directory: vi.fn(), stored: vi.fn(), same: vi.fn(), signOut: vi.fn(), store: vi.fn(), clearSession: vi.fn(), register: vi.fn() }));
+// Firebase Auth and the central registry are external services; filtering and rendering use the real code.
 vi.mock('../lib/firebase', () => ({ auth: { signOut: mocks.signOut } }));
 vi.mock('../lib/auth', () => ({ forceLoginPageLightTheme: vi.fn() }));
 vi.mock('../lib/lazy-video', () => ({ loadVideoWhenVisible: () => () => {} }));
 vi.mock('../lib/tenant-session', () => ({ clearTenantSession: mocks.clearSession }));
-vi.mock('../lib/school-registry', () => ({ getRegisteredSchools: mocks.directory, getStoredSchool: mocks.stored, sameSchoolRegistration: () => false, storeActiveSchool: mocks.store }));
+vi.mock('../lib/school-registry', () => ({ getRegisteredSchools: mocks.directory, getStoredSchool: mocks.stored, sameSchoolRegistration: mocks.same, storeActiveSchool: mocks.store }));
 vi.mock('../components/TestModeStamp', () => ({ default: () => null }));
-vi.mock('../lib/school-registration-api', () => ({ schoolRegistrationApi: vi.fn() }));
+vi.mock('../lib/school-registration-api', () => ({ schoolRegistrationApi: mocks.register }));
 import SchoolSelectionPage from './SchoolSelectionPage';
+import { SCHOOL_DIRECTORY_SEARCH_DELAY_MS } from '../components/SchoolDirectory';
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
-describe('school selection search integration', () => {
-  let host: HTMLDivElement, root: Root;
-  const schools = [
-    { id: 'san-roque', enabled: true, name: 'San Roque Elementary School', nickname: 'San Roque ES', schoolInfo: { id: '123456' } },
-    { id: 'mapaso', enabled: true, name: 'Mapaso Elementary School', nickname: 'Mapaso ES' },
+function directory() {
+  return [
+    { id: 'san-roque', enabled: true, name: 'San Roque Elementary School', nickname: 'San Roque ES', schoolType: 'ES', logoUrl: '', schoolInfo: { id: '123456', district: 'North' } },
+    { id: 'bulan-nhs', enabled: true, name: 'Bulan National High School', nickname: 'Bulan NHS', schoolType: 'JHS_SHS', logoUrl: '' },
+    { id: 'city-shs', enabled: true, name: 'City Senior High School', nickname: 'City SHS', schoolType: 'SHS', logoUrl: '' },
   ];
-  const input = () => host.querySelector<HTMLInputElement>('[role="combobox"]')!;
-  const continueButton = () => host.querySelector<HTMLButtonElement>('#schoolContinueBtn')!;
-  async function type(value: string) {
+}
+
+describe('school directory homepage', () => {
+  let host: HTMLDivElement, root: Root;
+  const cards = () => [...host.querySelectorAll<HTMLButtonElement>('[data-school-id]')];
+  const card = (id: string) => host.querySelector<HTMLButtonElement>(`[data-school-id="${id}"]`)!;
+  const filter = (label: string) => [...host.querySelectorAll<HTMLButtonElement>('.school-directory-filter')].find(button => button.textContent?.startsWith(label))!;
+  const buttonNamed = (text: string) => [...host.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.trim() === text)!;
+  async function render() { await act(async () => root.render(<SchoolSelectionPage />)); }
+  async function search(value: string) {
+    const input = host.querySelector<HTMLInputElement>('input[type="search"]')!;
     await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input(), value);
-      input().dispatchEvent(new Event('input', { bubbles: true }));
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
     });
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, SCHOOL_DIRECTORY_SEARCH_DELAY_MS + 30)); });
   }
+
   beforeEach(() => {
-    vi.clearAllMocks(); mocks.directory.mockResolvedValue(schools); mocks.stored.mockReturnValue(null);
+    vi.clearAllMocks();
+    mocks.directory.mockResolvedValue(directory()); mocks.stored.mockReturnValue(null); mocks.same.mockReturnValue(false);
     mocks.signOut.mockRejectedValue(new Error('Test sign-out failure'));
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
     host = document.createElement('div'); document.body.appendChild(host); root = createRoot(host);
   });
   afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi.restoreAllMocks(); });
-  it('only enables Continue after selecting a registered suggestion', async () => {
-    await act(async () => root.render(<SchoolSelectionPage />));
-    expect(continueButton().disabled).toBe(true);
-    await type('123456'); expect(continueButton().disabled).toBe(true);
-    await act(async () => host.querySelector<HTMLButtonElement>('[role="option"]')!.click());
-    expect(continueButton().disabled).toBe(false);
-    expect(host.querySelector<HTMLSelectElement>('#schoolSelect')?.value).toBe('san-roque');
-    await type('Unregistered'); expect(continueButton().disabled).toBe(true);
-    expect(host.querySelector<HTMLSelectElement>('#schoolSelect')?.value).toBe('');
-    expect(mocks.store).not.toHaveBeenCalled();
+
+  it('shows the E-Dash icon in the browser tab instead of the last selected school logo', async () => {
+    const icon = document.createElement('link');
+    icon.rel = 'icon';
+    icon.href = '/assets/schools/recent-school-logo.png';
+    document.head.append(icon);
+    try {
+      await render();
+      expect(document.querySelector('link[rel="icon"]')?.getAttribute('href')).toBe('/assets/edash/edash.webp');
+    } finally {
+      icon.remove();
+    }
   });
-  it('prefills the stored school only when it is present in the active directory', async () => {
-    mocks.stored.mockReturnValue(schools[0]);
-    await act(async () => root.render(<SchoolSelectionPage />));
-    expect(input().value).toBe(schools[0].name); expect(continueButton().disabled).toBe(false);
+
+  it('shows a busy placeholder grid and no school cards while the directory loads', async () => {
+    mocks.directory.mockReturnValue(new Promise(() => {}));
+    await render();
+    expect(host.querySelector('.school-directory')?.getAttribute('aria-busy')).toBe('true');
+    expect(host.querySelectorAll('.school-card--skeleton').length).toBeGreaterThan(0);
+    expect(cards()).toHaveLength(0);
   });
-  it('disables search on a directory failure and restores it after retry', async () => {
+
+  it('lists every registered school alphabetically under All schools', async () => {
+    await render();
+    expect(cards().map(button => button.dataset.schoolId)).toEqual(['bulan-nhs', 'city-shs', 'san-roque']);
+  });
+
+  it('shows how many schools each level filter contains', async () => {
+    await render();
+    expect(['All schools', 'Elementary', 'Junior High', 'Senior High'].map(label => filter(label).querySelector('.school-directory-filter-count')?.textContent))
+      .toEqual(['3', '1', '1', '2']);
+  });
+
+  it('shows a Grades 7–12 school under the Senior High filter', async () => {
+    await render();
+    await act(async () => filter('Senior High').click());
+    expect(filter('Senior High').getAttribute('aria-pressed')).toBe('true');
+    expect(cards().map(button => button.dataset.schoolId)).toEqual(['bulan-nhs', 'city-shs']);
+  });
+
+  it('highlights a school project name as the card title above the school name', async () => {
+    mocks.directory.mockResolvedValue([{ ...directory()[0], projectName: 'Sample Learning Hub' }, ...directory().slice(1)]);
+    await render();
+    expect(card('san-roque').querySelector('.school-card-project')?.textContent).toBe('Sample Learning Hub');
+    expect(card('san-roque').querySelector('.school-card-name--sub')?.textContent).toBe('San Roque Elementary School');
+  });
+
+  it('keeps the school name as the title when a school has no project name', async () => {
+    await render();
+    expect(card('city-shs').querySelector('.school-card-project')).toBeNull();
+    expect(card('city-shs').querySelector('.school-card-name')?.textContent).toBe('City Senior High School');
+  });
+
+  it('finds a school by its DepEd school ID', async () => {
+    await render();
+    await search('123456');
+    expect(cards().map(button => button.dataset.schoolId)).toEqual(['san-roque']);
+  });
+
+  it('explains an unmatched search and restores every school when cleared', async () => {
+    await render();
+    await search('Unregistered school');
+    expect(cards()).toHaveLength(0);
+    expect(host.querySelector('.school-directory-state h3')?.textContent).toBe('No schools match your search');
+    await act(async () => buttonNamed('Clear search and filters').click());
+    expect(cards()).toHaveLength(3);
+  });
+
+  it('offers a retry after a directory failure and lists schools once it succeeds', async () => {
     mocks.directory.mockRejectedValueOnce(new Error('Offline'));
-    await act(async () => root.render(<SchoolSelectionPage />));
-    expect(input().disabled).toBe(true); expect(continueButton().disabled).toBe(true);
-    expect(host.querySelector<HTMLButtonElement>('#schoolRetryBtn')?.hidden).toBe(false);
+    await render();
+    expect(cards()).toHaveLength(0);
+    expect(host.querySelector<HTMLInputElement>('input[type="search"]')?.disabled).toBe(true);
     await act(async () => host.querySelector<HTMLButtonElement>('#schoolRetryBtn')!.click());
-    expect(input().disabled).toBe(false); await type('Mapaso');
-    expect(host.querySelectorAll('[role="option"]')).toHaveLength(1);
+    expect(cards()).toHaveLength(3);
   });
-  it('does not restore a stored school that is no longer registered', async () => {
-    mocks.stored.mockReturnValue({ ...schools[0], id: 'removed-school' });
-    await act(async () => root.render(<SchoolSelectionPage />));
-    expect(input().value).toBe(''); expect(continueButton().disabled).toBe(true);
-  });
-  it('keeps search disabled and explains an empty school directory', async () => {
+
+  it('explains an empty school directory and disables search', async () => {
     mocks.directory.mockResolvedValue([]);
-    await act(async () => root.render(<SchoolSelectionPage />));
-    expect(input().disabled).toBe(true); expect(continueButton().disabled).toBe(true);
-    expect(host.querySelector('#schoolPickerAlert')?.textContent).toContain('No active schools');
+    await render();
+    expect(host.querySelector('.school-directory-state')?.textContent).toContain('No active schools');
+    expect(host.querySelector<HTMLInputElement>('input[type="search"]')?.disabled).toBe(true);
   });
-  it('preserves the safe school-switching flow and permits retry after sign-out failure', async () => {
-    await act(async () => root.render(<SchoolSelectionPage />));
-    await type('Mapaso'); await act(async () => host.querySelector<HTMLButtonElement>('[role="option"]')!.click());
-    await act(async () => continueButton().click());
+
+  it('opens the registration request dialog from the empty directory', async () => {
+    mocks.directory.mockResolvedValue([]);
+    const showModal = vi.fn();
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { value: showModal, configurable: true, writable: true });
+    await render();
+    await act(async () => host.querySelector<HTMLButtonElement>('.school-directory-state button')!.click());
+    expect(showModal).toHaveBeenCalledTimes(1);
+  });
+
+  it('marks the stored school as last used when it is still registered', async () => {
+    mocks.stored.mockReturnValue(directory()[0]);
+    await render();
+    expect(card('san-roque').textContent).toContain('Last used');
+  });
+
+  it('does not mark a stored school that is no longer registered', async () => {
+    mocks.stored.mockReturnValue({ ...directory()[0], id: 'removed-school' });
+    await render();
+    expect(host.querySelector('.school-card-badge--recent')).toBeNull();
+  });
+
+  it('keeps the previous school and allows a retry when signing out fails', async () => {
+    await render();
+    await act(async () => card('city-shs').click());
     expect(mocks.signOut).toHaveBeenCalledTimes(1);
-    expect(mocks.clearSession).not.toHaveBeenCalled(); expect(mocks.store).not.toHaveBeenCalled();
+    expect(mocks.clearSession).not.toHaveBeenCalled();
+    expect(mocks.store).not.toHaveBeenCalled();
     expect(host.querySelector('#schoolPickerAlert')?.textContent).toContain('safely switch');
-    expect(input().disabled).toBe(false); expect(continueButton().disabled).toBe(false);
+    expect(cards().every(button => !button.disabled)).toBe(true);
+  });
+
+  it('signs out and clears the previous session before storing a different school', async () => {
+    mocks.signOut.mockResolvedValue(undefined);
+    await render();
+    await act(async () => card('city-shs').click());
+    expect(mocks.signOut.mock.invocationCallOrder[0]).toBeLessThan(mocks.clearSession.mock.invocationCallOrder[0]);
+    expect(mocks.clearSession.mock.invocationCallOrder[0]).toBeLessThan(mocks.store.mock.invocationCallOrder[0]);
+    expect(mocks.store).toHaveBeenCalledWith(expect.objectContaining({ id: 'city-shs' }));
+  });
+
+  it('starts with a transparent top bar over the hero', async () => {
+    await render();
+    expect(host.querySelector<HTMLElement>('.school-home-topbar')?.dataset.scrolled).toBe('false');
+  });
+
+  describe('registration request dialog', () => {
+    const request = { schoolName: 'Sample Elementary School', schoolId: '123456', division: 'Sample Division',
+      contactName: 'Sample Contact', email: 'contact@example.com', phone: '09123456789' };
+    const form = () => host.querySelector<HTMLFormElement>('#schoolRegistrationForm')!;
+    const success = () => host.querySelector<HTMLElement>('#schoolRegistrationSuccess')!;
+    async function openAndSubmit() {
+      Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { value: vi.fn(), configurable: true, writable: true });
+      await render();
+      await act(async () => host.querySelector<HTMLButtonElement>('.school-home-topbar [data-open-registration]')!.click());
+      Object.entries(request).forEach(([name, value]) => { (form().elements.namedItem(name) as HTMLInputElement).value = value; });
+      await act(async () => { form().dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+    }
+
+    it('replaces the form with a success panel naming the email entered', async () => {
+      mocks.register.mockResolvedValue({});
+      await openAndSubmit();
+      expect(form().hidden).toBe(true);
+      expect(success().hidden).toBe(false);
+      expect(success().textContent).toContain('Request sent');
+      expect(success().textContent).toContain('contact@example.com');
+    });
+
+    it('tells the visitor when the request was already received', async () => {
+      mocks.register.mockResolvedValue({ duplicate: true });
+      await openAndSubmit();
+      expect(success().textContent).toContain('Already received');
+    });
+
+    it('keeps the entered details and shows the error when sending fails', async () => {
+      mocks.register.mockRejectedValue(new Error('Registration is closed today.'));
+      await openAndSubmit();
+      expect(form().hidden).toBe(false);
+      expect(host.querySelector('#schoolRegistrationStatus')?.textContent).toBe('Registration is closed today.');
+      expect((form().elements.namedItem('email') as HTMLInputElement).value).toBe(request.email);
+      expect(host.querySelector<HTMLButtonElement>('#schoolRegistrationSubmit')?.disabled).toBe(false);
+    });
+  });
+
+  it('reopens the same school without signing out', async () => {
+    mocks.stored.mockReturnValue(directory()[0]); mocks.same.mockReturnValue(true);
+    await render();
+    await act(async () => card('san-roque').click());
+    expect(mocks.signOut).not.toHaveBeenCalled();
+    expect(mocks.store).toHaveBeenCalledWith(expect.objectContaining({ id: 'san-roque' }));
   });
 });

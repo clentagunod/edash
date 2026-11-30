@@ -48,6 +48,11 @@ describe('Vercel application routing', () => {
     expect(rewrite(`/parent/${'a'.repeat(63)}`)).toBeDefined();
   });
 
+  it('serves a school sign-in link on a direct request or refresh', () => {
+    expect(rewrite('/login/sample-elementary')).toBeDefined();
+    expect(rewrite(`/login/${'a'.repeat(63)}`)).toBeDefined();
+  });
+
   it.each([
     '/api', '/api/', '/api/school-registration', '/api/school-registration.mjs', '/api/missing',
     '/assets', '/assets/', '/assets/missing', '/assets/missing.js', '/assets/missing.css',
@@ -55,6 +60,7 @@ describe('Vercel application routing', () => {
     '/missing.js', '/missing.css', '/missing.png', '/missing.mp4', '/src/main.tsx',
     '/pages/missing', '/pages/dashboard.js', '/pages/dashboard/nested', '/pages/dashboard.html',
     '/parent/missing/logo.png', '/parent/a', '/parent/UPPERCASE', `/parent/${'a'.repeat(64)}`,
+    '/login/missing/logo.png', '/login/a', '/login/UPPERCASE', `/login/${'a'.repeat(64)}`,
     '/not-a-page', '/.well-known/missing', '/node_modules', '/src',
   ])('keeps API, missing files, and unknown directories out of the SPA: %s', path => {
     expect(rewrite(path)).toBeUndefined();

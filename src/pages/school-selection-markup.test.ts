@@ -6,12 +6,21 @@ describe('School selection information and privacy markup', () => {
     const document = new DOMParser().parseFromString(markup, 'text/html');
     const page = document.querySelector('.school-selection-page');
 
-    expect(page?.querySelector('.login-shell[data-login-stage="school-selection"]')).not.toBeNull();
+    expect(page?.querySelector('main.school-information .school-home-hero #schoolHomeTitle')).not.toBeNull();
+    expect(page?.querySelector('main.school-information #schools #schoolDirectoryRoot')).not.toBeNull();
     expect(page?.querySelector('main.school-information #schoolStoryTitle')).not.toBeNull();
     expect(page?.querySelectorAll('.school-story-card')).toHaveLength(3);
     expect(page?.querySelectorAll('.school-faq-list details')).toHaveLength(3);
     expect(page?.querySelector('.school-selection-footer')).not.toBeNull();
     expect(page?.querySelector('.login-panel .site-footer')).toBeNull();
+  });
+
+  it('labels feature tiles and next steps with icons instead of numbered steps', () => {
+    const document = new DOMParser().parseFromString(markup, 'text/html');
+
+    expect(document.querySelectorAll('.school-story-card .school-story-icon svg')).toHaveLength(3);
+    expect(document.querySelectorAll('.school-registration-timeline li > span svg')).toHaveLength(3);
+    expect(document.body.textContent).not.toMatch(/\b0[1-9]\b/);
   });
 
   it('shows a separate-window Privacy Policy acknowledgment in selection and registration', () => {

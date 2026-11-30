@@ -15,6 +15,7 @@ import { matchesProfileSection, updateProfileSectionFilter } from './profile-sec
 import { createProfileEditor } from './profile-editor';
 import { assessmentGrades } from './assessment-grades';
 import { schoolGradeLevels } from '../../shared/school-type.mjs';
+import { tableLoadingRows } from "./loading-placeholders";
 
 export let mathProfiles = [];
 export let mathPage = 1;
@@ -60,7 +61,7 @@ export async function loadMathProfiles(schoolYear, preserveEdit = false) {
   if (!preserveEdit) mathPage = 1;
   const body = document.getElementById("mathTableBody");
   if (body) {
-    body.innerHTML = `<tr><td colspan="7" class="state-row">Loading math profiles…</td></tr>`;
+    body.innerHTML = tableLoadingRows(7, "Loading math profiles…");
   }
   try {
     const records = await LPSApi.getMathProfiles(schoolYear);

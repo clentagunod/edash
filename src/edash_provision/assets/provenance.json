@@ -1,5 +1,5 @@
 {
-  "snapshotDate": "2026-11-25",
+  "snapshotDate": "2026-11-30",
   "websiteSchemaVersion": 3,
   "appVersion": "1.0.0",
   "sources": [
@@ -19,7 +19,7 @@
   "sha256": {
     "school-registration.example.json": "c941576ce828777e81236a6d722c59de88f603b965b2122c874e50272515db78",
     "school-registry.rules": "35482168afca49969cc402226699325792c19bf1dca10d04396e4820f0f7344e",
-    "firestore.rules": "95e457d057e8cc8d57b9cf12b9678e642cdb7e23930cfbcf7ab19b4af800ecd0",
+    "firestore.rules": "bdeb388cfa84884b49a2255af0e35b1b293b5e6eda3f76970a72d06d2d9de985",
     "firebase.index.json": "e4c299a23f616afe61d73e95bea999afa2424b0328d64ce0a296f3549e1b4b54",
     "firebase.registry.json": "098210e158ad5f70aab3ff72f80afe0c631bf314c8e33f425dfc1daf37baccdc",
     "firebase.tenant.json": "1630fdf22e9fbd47ac8cd7f37bd502f500c3e9a1cc78ce001ee5a016a2c04efe",

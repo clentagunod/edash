@@ -10,6 +10,7 @@ import { Icon } from './icons';
 import { paginationPageNumbers } from './app-config';
 import { debounce } from './learner-list';
 import { compareLearnersBySurname, formatLearnerName, formatLearnerNameSurnameFirst } from './learner-sorting';
+import { tableLoadingRows } from "./loading-placeholders";
 
 export let promotionRecords = [];
 export let promotionPage = 1;
@@ -96,7 +97,7 @@ async function initProgressionPage() {
 
 export async function loadPromotion(schoolYear) {
   const body = document.getElementById("promotionTableBody");
-  if (body) body.innerHTML = `<tr><td colspan="6" class="state-row">Loading ${progressionMode === "retention" ? "retained" : "promoted"} learners…</td></tr>`;
+  if (body) body.innerHTML = tableLoadingRows(6, `Loading ${progressionMode === "retention" ? "retained" : "promoted"} learners…`);
   promotionPage = 1;
   try {
     promotionRecords = await LPSApi.getPromotionCandidates(schoolYear, progressionMode === "retention" ? "Retained" : "Promoted");

@@ -10,6 +10,7 @@ import { compareLearnersBySurname, formatLearnerNameSurnameFirst } from './learn
 import { paginationPageNumbers } from './app-config';
 import { documentStatusLabel } from './document-status';
 import { sf10EmailDetails } from './sf10-email';
+import { tableLoadingRows } from "./loading-placeholders";
 
 export let transferRecords = [];
 export let transferSearch = "";
@@ -26,7 +27,7 @@ export async function initTransferInfo() {
 export async function loadTransferInfo(schoolYear) {
   const body = document.getElementById("transferTableBody");
   if (body) {
-    body.innerHTML = `<tr><td colspan="10" class="state-row">Loading transfer records…</td></tr>`; // Loading message
+    body.innerHTML = tableLoadingRows(10, "Loading transfer records…"); // Loading message
   }
   transferPage = 1;
   try {

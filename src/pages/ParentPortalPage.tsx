@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useRef, useState } from 'react';
+import { CSSProperties, FormEvent, useEffect, useRef, useState } from 'react';
 import { parentAuth } from '../lib/firebase';
 import { fsGetParentAccessEnabled, fsGetParentCardPrintingPreferences, fsGetParentCurrentSchoolYear, fsGetParentGradeTermCount, fsGetParentLearner } from '../lib/firestore-api';
 import { LPSCache } from '../lib/cache';
@@ -13,6 +13,8 @@ import { DEFAULT_GRADE_TERM, DEFAULT_GRADE_TERM_COUNT, gradeTermsForCount } from
 import { learnerCardRecord, teacherCommentIndex, type AttendancePreferences, type AttendanceRecord } from '../lib/learner-card-record';
 import { attendanceTotal } from '../lib/attendance';
 import { documentStatusRecord } from '../lib/document-status';
+import { prefersReducedMotion } from '../lib/reveal-on-scroll';
+import { useActiveSection } from '../hooks/useActiveSection';
 
 type Learner = Record<string, any>;
 
@@ -45,6 +47,19 @@ const PROGRAM_FIELDS = [
   ['isARAL', 'ARAL tagged'], ['isMuslim', 'Muslim learner'],
 ];
 const PARENT_LOOKUP_CACHE_TTL_MS = 60 * 1000;
+const LRN_LENGTH = 12;
+const RECORD_SECTIONS = [
+  { id: 'parent-profile', label: 'Profile' },
+  { id: 'parent-learner-card', label: 'Learner card' },
+  { id: 'parent-other-records', label: 'Other records' },
+];
+const RECORD_SECTION_IDS = RECORD_SECTIONS.map(({ id }) => id);
+
+/** Class for a value that the Show/Hide details toggle controls; `parent-revealed` replays the fade-in. */
+function concealClass(hidden: boolean | undefined) {
+  if (hidden) return 'parent-sensitive-value';
+  return hidden === false ? 'parent-revealed' : '';
+}
 
 function PortalIcon({ name }: { name: keyof typeof Icon }) {
   return <span className="parent-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: Icon[name] || '' }} />;
@@ -106,14 +121,14 @@ function formatValue(key: string, value: any) {
   return String(value);
 }
 
-function DetailSection({ title, fields, learner, hidden = false, id }: { title: string; fields: string[]; learner: Learner; hidden?: boolean; id?: string }) {
+function DetailSection({ title, fields, learner, hidden, id }: { title: string; fields: string[]; learner: Learner; hidden?: boolean; id?: string }) {
   const visibleFields = fields.filter((field) => learner[field] !== undefined && learner[field] !== null && learner[field] !== '');
   if (!visibleFields.length) return null;
   return (
     <section className="parent-detail-section" id={id} aria-label={title}>
       <h3>{title}</h3>
       <dl className="parent-detail-grid">
-        {visibleFields.map((field) => <div key={field}><dt>{LABELS[field] || field}</dt><dd className={hidden ? 'parent-sensitive-value' : ''}>{hidden ? 'Hidden' : formatValue(field, learner[field])}</dd></div>)}
+        {visibleFields.map((field) => <div key={field}><dt>{LABELS[field] || field}</dt><dd className={concealClass(hidden)}>{hidden ? 'Hidden' : formatValue(field, learner[field])}</dd></div>)}
       </dl>
     </section>
   );
@@ -132,7 +147,7 @@ function GradeProfiles({ learner, termCount, term, hidden }: { learner: Learner;
               {grades.map(({ id: subjectId, label: subject, value }) => (
                 <div key={subjectId}>
                   <dt>{subject}</dt>
-                  <dd className={hidden ? 'parent-sensitive-value' : ''}>{hidden ? 'Hidden' : String(value)}</dd>
+                  <dd className={concealClass(hidden)}>{hidden ? 'Hidden' : String(value)}</dd>
                 </div>
               ))}
             </dl>
@@ -153,7 +168,7 @@ function ParentCardRecords({ learner, term, hidden, preferences, attendanceError
     <>
       {commentIndex !== null && <section className="parent-detail-section parent-teacher-comments" aria-labelledby="parent-teacher-comments-title">
         <h3 id="parent-teacher-comments-title">Teacher Comments</h3>
-        <p className={`parent-teacher-comment${hidden ? ' parent-sensitive-value' : ''}`}>
+        <p className={`parent-teacher-comment ${concealClass(hidden)}`}>
           {hidden ? 'Hidden' : card.teacherComments[commentIndex]?.trim() ? card.teacherComments[commentIndex] : 'No teacher comment recorded for this term.'}
         </p>
       </section>}
@@ -167,8 +182,8 @@ function ParentCardRecords({ learner, term, hidden, preferences, attendanceError
               const values = preferences.attendanceMonths.map((month) => row[month] || '').filter((value) => value !== '');
               const total = attendanceTotal(values) || '—';
               return <tr key={id}><th scope="row">{label}</th>
-                {preferences.attendanceMonths.map((month) => <td key={month} className={hidden ? 'parent-sensitive-value' : ''}>{hidden ? 'Hidden' : row[month] || '—'}</td>)}
-                <td className={hidden ? 'parent-sensitive-value' : ''}>{hidden ? 'Hidden' : total}</td>
+                {preferences.attendanceMonths.map((month) => <td key={month} className={concealClass(hidden)}>{hidden ? 'Hidden' : row[month] || '—'}</td>)}
+                <td className={concealClass(hidden)}>{hidden ? 'Hidden' : total}</td>
               </tr>;
             })}</tbody>
           </table>
@@ -197,6 +212,9 @@ export default function ParentPortalPage() {
   const [attendanceError, setAttendanceError] = useState(false);
   const [showGrades, setShowGrades] = useState(false);
   const resultHeading = useRef<HTMLHeadingElement>(null);
+  const learnerIdInput = useRef<HTMLInputElement>(null);
+  const [activeSection, setActiveSection] = useActiveSection(RECORD_SECTION_IDS, Boolean(learner));
+  const digitCount = learnerId.length;
   const [isDarkMode, setIsDarkMode] = useState(() => {
     try {
       return window.localStorage.getItem('parent-portal-theme') === 'dark';
@@ -245,6 +263,19 @@ export default function ParentPortalPage() {
   useEffect(() => {
     if (learner) resultHeading.current?.focus();
   }, [learner]);
+
+  function clearLearnerId() {
+    setLearnerId('');
+    learnerIdInput.current?.focus();
+  }
+
+  function startNewSearch() {
+    const input = learnerIdInput.current;
+    if (!input) return;
+    input.scrollIntoView?.({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+    input.focus({ preventScroll: true });
+    input.select();
+  }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -328,72 +359,93 @@ export default function ParentPortalPage() {
                 <img src={appBrandAssetUrl(schoolLogoUrl)} alt={`${schoolNickname} logo`} width="40" height="40" onError={(event) => { event.currentTarget.style.display = 'none'; const fallback = event.currentTarget.nextElementSibling as SVGElement | null; if (fallback) fallback.style.display = 'block'; }} />
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z" /></svg>
               </span>
-              <span><strong>{schoolName}</strong><small>Parent information portal</small></span>
+              <span className="parent-portal-brand-text"><small>Parent Portal</small><strong>{schoolName}</strong></span>
             </a>
             <div className="parent-portal-header-actions">
               <button className="parent-portal-theme-toggle" type="button" onClick={() => setIsDarkMode((value) => !value)} aria-label={isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'} aria-pressed={isDarkMode} title={isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'}>
                 <PortalIcon name={isDarkMode ? 'sun' : 'moon'} />
               </button>
-              <a className="parent-portal-back" href={backHref} aria-label={directSchoolEntry ? 'Choose another school' : 'Back to sign in'}>
+              <a className="parent-portal-back" href={backHref} aria-label={directSchoolEntry ? 'Choose another school' : 'Back to sign in'} title={directSchoolEntry ? 'Choose another school' : 'Back to sign in'}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
                 <span>{directSchoolEntry ? 'Choose another school' : 'Back to sign in'}</span>
               </a>
             </div>
           </div>
         </header>
+        <section className="parent-portal-intro" aria-labelledby="parent-portal-title">
+          <div>
+            <h1 id="parent-portal-title">Your child&apos;s school record</h1>
+            <p>Grades, attendance, and profile from {schoolName}.</p>
+          </div>
+          <div className="parent-school-year"><PortalIcon name="calendar" /><span>School year <strong>{schoolYear || (initializationError ? 'Unavailable' : 'Loading…')}</strong></span></div>
+        </section>
         <div className="parent-portal-content">
-          <section className="parent-portal-intro" aria-labelledby="parent-portal-title">
-            <div><h1 id="parent-portal-title">Parent Portal</h1><p>View your child&apos;s school information and academic records at {schoolName}.</p></div>
-            <div className="parent-school-year"><PortalIcon name="calendar" /><span>School year<strong>{schoolYear || (initializationError ? 'Unavailable' : 'Loading…')}</strong></span></div>
-          </section>
           <div className="parent-portal-workspace">
             <aside className="parent-lookup-sidebar" aria-label="Learner lookup">
-              <form className="parent-search-card" onSubmit={handleSubmit} aria-busy={loading} aria-labelledby="parent-search-title">
-                <h2 id="parent-search-title">Find a learner</h2>
-                <p className="parent-search-description">Use the LRN provided by your school.</p>
-                <label htmlFor="parentLearnerId">Learner reference number</label>
+              <form className="parent-search-card" onSubmit={handleSubmit} aria-busy={loading} aria-labelledby="parent-search-title" noValidate>
+                <h2 id="parent-search-title">Find your child</h2>
+                <p className="parent-search-description">Enter the 12-digit LRN printed on the report card.</p>
+                <label htmlFor="parentLearnerId">LRN (Learner Reference Number)</label>
+                <div className={`parent-lrn-field${digitCount === LRN_LENGTH ? ' is-complete' : ''}`}>
+                  <PortalIcon name="learnerCard" />
+                  <input id="parentLearnerId" ref={learnerIdInput} value={learnerId} onChange={(event) => setLearnerId(event.target.value.replace(/\D/g, '').slice(0, LRN_LENGTH))} placeholder="000000000000" autoComplete="off" inputMode="numeric" pattern="[0-9]*" enterKeyHint="search" maxLength={LRN_LENGTH} required disabled={loading} aria-describedby="parent-lrn-help" />
+                  {learnerId && !loading && <button type="button" className="parent-lrn-clear" onClick={clearLearnerId} aria-label="Clear LRN"><PortalIcon name="x" /></button>}
+                </div>
+                <div className="parent-lrn-progress" aria-hidden="true"><span style={{ '--lrn-progress': digitCount / LRN_LENGTH } as CSSProperties} /></div>
+                <p id="parent-lrn-help" className="parent-field-hint">
+                  <span className="parent-lrn-count">{digitCount} / {LRN_LENGTH}</span>
+                  <span>{digitCount === LRN_LENGTH ? 'Ready to search' : 'digits entered'}</span>
+                </p>
                 <div className="parent-search-row">
-                  <input id="parentLearnerId" value={learnerId} onChange={(event) => setLearnerId(event.target.value.replace(/\D/g, '').slice(0, 12))} placeholder="Enter 12-digit LRN" autoComplete="off" inputMode="numeric" maxLength={12} required disabled={loading} aria-describedby="parent-lrn-help" />
-                  <p id="parent-lrn-help" className="parent-field-hint">Enter all 12 digits, without spaces.</p>
-                  <button type="submit" disabled={loading}><PortalIcon name="search" />{loading ? 'Searching...' : 'Search record'}</button>
+                  <button type="submit" disabled={loading}>
+                    {loading ? <span className="parent-spinner" aria-hidden="true" /> : <PortalIcon name="search" />}
+                    <span>{loading ? 'Searching…' : 'View record'}</span>
+                  </button>
                 </div>
                 {message && <p className="parent-portal-message" role="alert"><PortalIcon name="info" /><span>{message}</span></p>}
-                <p className="parent-search-note"><PortalIcon name="eye" /><span>View-only access. Records cannot be edited here.</span></p>
+                <p className="parent-search-note"><PortalIcon name="eye" /><span>View only. Records can&apos;t be changed here.</span></p>
               </form>
-              <section className="parent-lookup-help" aria-labelledby="parent-help-title">
-                <h2 id="parent-help-title">Need help?</h2>
-                <p>Your child&apos;s LRN is on their report card. If you need the number or notice an incorrect detail, contact the school office.</p>
-              </section>
+              <p className="parent-lookup-help">No LRN? Ask your child&apos;s adviser or the school office.</p>
             </aside>
             <div className="parent-record-area">
-              {!learner && <section className="parent-empty-state" aria-labelledby="parent-empty-title" aria-busy={loading}>
-                <div className="parent-empty-heading"><PortalIcon name="learnerCard" /><span>Learner record</span></div>
-                <div className="parent-empty-content">
-                  <h2 id="parent-empty-title">{loading ? 'Finding learner record' : message ? 'No record to display' : 'No learner selected'}</h2>
-                  <p role={loading ? 'status' : undefined}>{loading ? 'Please wait while we retrieve the school record.' : 'Enter your child’s learner reference number to view their information for the current school year.'}</p>
-                  {!loading && <dl className="parent-record-guide">
-                    <div><PortalIcon name="userRound" /><dt>Learner profile</dt><dd>Personal, class, and guardian information</dd></div>
-                    <div><PortalIcon name="book" /><dt>Learner card</dt><dd>Grades, attendance, and teacher comments</dd></div>
-                    <div><PortalIcon name="clipboard" /><dt>Other records</dt><dd>Nutrition, transfer, and additional information</dd></div>
-                  </dl>}
-                </div>
-                <p className="parent-empty-footnote">Records are maintained by {schoolName}.</p>
+              {!learner && <section className={`parent-empty-state${loading ? ' is-loading' : ''}`} aria-labelledby="parent-empty-title" aria-busy={loading}>
+                {loading ? (
+                  <>
+                    <h2 id="parent-empty-title" className="parent-visually-hidden">Finding learner record</h2>
+                    <div className="parent-skeleton" aria-hidden="true">
+                      <span className="parent-skeleton-avatar" /><span className="parent-skeleton-line is-wide" /><span className="parent-skeleton-line" />
+                      <span className="parent-skeleton-block" /><span className="parent-skeleton-block" />
+                    </div>
+                    <p className="parent-empty-status" role="status">Please wait while we retrieve the school record.</p>
+                  </>
+                ) : (
+                  <div className="parent-empty-content">
+                    <span className="parent-empty-icon" aria-hidden="true"><PortalIcon name="search" /></span>
+                    <h2 id="parent-empty-title">{message ? 'No record to display' : 'No learner selected'}</h2>
+                    <p>Search an LRN to see:</p>
+                    <ul className="parent-record-guide">
+                      <li><PortalIcon name="userRound" />Profile</li>
+                      <li><PortalIcon name="book" />Learner card</li>
+                      <li><PortalIcon name="clipboard" />Other records</li>
+                    </ul>
+                  </div>
+                )}
               </section>}
               {learner && (
                 <article className="parent-result" aria-labelledby="parent-learner-name">
                   <header className="parent-result-heading">
                     <div className="parent-learner-identity">
                       <span className="parent-learner-avatar" aria-hidden="true"><PortalIcon name="userRound" /></span>
-                      <div><span className="parent-portal-kicker">Learner record</span><h2 id="parent-learner-name" ref={resultHeading} tabIndex={-1}>{formatLearnerName(learner, 'Learner record')}</h2><p><span>LRN <strong>{learner.learnerId}</strong></span>{learner.gradeLevel && <span>{learner.gradeLevel}{learner.section ? ` · ${learner.section}` : ''}</span>}</p></div>
+                      <div><span className="parent-portal-kicker">Learner record <span className="parent-readonly-badge">Read only</span></span><h2 id="parent-learner-name" ref={resultHeading} tabIndex={-1}>{formatLearnerName(learner, 'Learner record')}</h2><p><span>LRN <strong>{learner.learnerId}</strong></span>{learner.gradeLevel && <span>{learner.gradeLevel}{learner.section ? ` · ${learner.section}` : ''}</span>}</p></div>
                     </div>
-                    <span className="parent-readonly-badge">Read only</span>
+                    <button type="button" className="parent-new-search" onClick={startNewSearch}><PortalIcon name="search" /><span>New search</span></button>
                   </header>
                   <nav className="parent-record-nav" aria-label="Learner record sections">
-                    <a href="#parent-profile">Profile</a><a href="#parent-learner-card">Learner card</a><a href="#parent-other-records">Other records</a>
+                    {RECORD_SECTIONS.map(({ id, label }) => <a key={id} href={`#${id}`} aria-current={activeSection === id ? 'true' : undefined} onClick={() => setActiveSection(id)}>{label}</a>)}
                   </nav>
                   <div className="parent-record-content">
                     <section className="parent-record-group" id="parent-profile" aria-labelledby="parent-profile-title" tabIndex={-1}>
-                      <div className="parent-record-group-heading"><h2 id="parent-profile-title">Profile</h2><p>Personal information and school enrollment.</p></div>
+                      <div className="parent-record-group-heading"><h2 id="parent-profile-title">Profile</h2><p>Personal details and enrollment.</p></div>
                       <DetailSection title="Learner information" fields={PROFILE_FIELDS} learner={learner} />
                       <DetailSection title="Parent or guardian" fields={FAMILY_FIELDS} learner={learner} />
                       <DetailSection title="School record" fields={SCHOOL_FIELDS} learner={learner} />
@@ -407,30 +459,30 @@ export default function ParentPortalPage() {
                     </section>
                     <section className="parent-record-group" id="parent-learner-card" aria-labelledby="parent-card-title" tabIndex={-1}>
                       <div className="parent-detail-section-heading">
-                        <div className="parent-record-group-heading"><h2 id="parent-card-title">Learner Card</h2><p>Academic performance and attendance.</p></div>
-                        <button className="parent-visibility-toggle" type="button" onClick={() => setShowGrades((value) => !value)} aria-pressed={showGrades} aria-label={showGrades ? 'Hide grades, teacher comments, attendance, assessments, and anecdotal records' : 'Show grades, teacher comments, attendance, assessments, and anecdotal records'}><PortalIcon name="eye" />{showGrades ? 'Hide details' : 'Show details'}</button>
+                        <div className="parent-record-group-heading"><h2 id="parent-card-title">Learner Card</h2><p>Grades, attendance, and comments.</p></div>
+                        <button className="parent-visibility-toggle" type="button" onClick={() => setShowGrades((value) => !value)} aria-pressed={showGrades} aria-label={showGrades ? 'Hide grades, teacher comments, attendance, assessments, and anecdotal records' : 'Show grades, teacher comments, attendance, assessments, and anecdotal records'}><span className="parent-switch" aria-hidden="true" />{showGrades ? 'Hide details' : 'Show details'}</button>
                       </div>
                       <div className="parent-card-toolbar">
-                        <label className="parent-card-term" htmlFor="parentCardTerm">Academic term
+                        <label className="parent-card-term" htmlFor="parentCardTerm">Term
                           <select id="parentCardTerm" value={selectedTerm} onChange={(event) => setSelectedTerm(event.target.value)}>
                             {gradeTermsForCount(gradeTermCount).map(({ id, label }) => <option value={id} key={id}>{label}</option>)}
                           </select>
                         </label>
-                        {!showGrades && <p>Details are hidden. Select “Show details” to view.</p>}
+                        {!showGrades && <p><PortalIcon name="eye" />Tap “Show details” to view.</p>}
                       </div>
                       <GradeProfiles learner={learner} termCount={gradeTermCount} term={selectedTerm} hidden={!showGrades} />
                       <ParentCardRecords learner={learner} term={selectedTerm} hidden={!showGrades} preferences={cardPreferences} attendanceError={attendanceError} />
                       <DetailSection title="Assessments" fields={ASSESSMENT_FIELDS} learner={learner} hidden={!showGrades} />
                     </section>
                     <section className="parent-record-group" id="parent-other-records" aria-labelledby="parent-other-title" tabIndex={-1}>
-                      <div className="parent-record-group-heading"><h2 id="parent-other-title">Other records</h2><p>Additional information recorded by the school.</p></div>
+                      <div className="parent-record-group-heading"><h2 id="parent-other-title">Other records</h2><p>Nutrition, transfer, and notes.</p></div>
                       <DetailSection title="Nutrition record" fields={NUTRITION_FIELDS} learner={learner} />
                       <DetailSection title="Transfer information" fields={TRANSFER_FIELDS} learner={parentTransferRecord(learner)} />
                       {learner.extra && Object.keys(learner.extra).length > 0 && <DetailSection title="Additional information" fields={Object.keys(learner.extra)} learner={learner.extra} />}
                       <section className="parent-detail-section parent-anecdotal-records" aria-labelledby="parent-anecdotal-records-title">
                         <h3 id="parent-anecdotal-records-title">Anecdotal Records</h3>
-                        <p className={`parent-anecdotal-text${showGrades ? '' : ' parent-sensitive-value'}`}>{!showGrades ? 'Hidden' : typeof learner.anecdotalRecords === 'string' && learner.anecdotalRecords.trim() ? learner.anecdotalRecords : 'No anecdotal records recorded.'}</p>
-                        {!showGrades && <p className="parent-anecdotal-hint">Use “Show details” in the Learner Card section to view these records.</p>}
+                        <p className={`parent-anecdotal-text ${concealClass(!showGrades)}`}>{!showGrades ? 'Hidden' : typeof learner.anecdotalRecords === 'string' && learner.anecdotalRecords.trim() ? learner.anecdotalRecords : 'No anecdotal records recorded.'}</p>
+                        {!showGrades && <p className="parent-anecdotal-hint">Use “Show details” in Learner Card to view.</p>}
                       </section>
                     </section>
                   </div>

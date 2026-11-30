@@ -8,6 +8,7 @@ import { currentUserPreferences } from '../lib/preference-runtime';
 import { buildParentList, parentGradeOptions, parentLearnerName, parentText, sortParentList, type ParentLearner, type ParentSort } from '../lib/parent-list';
 import { downloadParentList } from '../lib/parent-list-export';
 import '../styles/pages/parent-list.css';
+import TableLoadingRows from '../components/TableLoadingRows';
 
 export default function ParentListPage() {
   const [learners, setLearners] = useState<ParentLearner[]>([]);
@@ -172,7 +173,7 @@ export default function ParentListPage() {
                 <caption className="visually-hidden">Parents and guardians for {schoolYear || 'the selected school year'}, numbered by parent with one row per learner.</caption>
                 <thead><tr><th scope="col">No.</th><th scope="col">Parent / Guardian</th><th scope="col">Learner Name</th><th scope="col">Learner ID</th><th scope="col">Grade Level</th><th scope="col">Section</th><th scope="col">Contact Number</th><th scope="col">School Year</th></tr></thead>
                 <tbody>
-                  {loading ? <tr><td colSpan={8} className="state-row">Loading parents / guardians…</td></tr>
+                  {loading ? <TableLoadingRows columns={8} label="Loading parents / guardians…" />
                     : error ? <tr><td colSpan={8} className="state-row"><div role="alert">{error}</div><button type="button" className="btn btn-secondary" onClick={() => setRetry(value => value + 1)}>Try again</button></td></tr>
                     : !visible.length ? <tr><td colSpan={8} className="state-row">{search || activeGrade || activeSection ? 'No parents / guardians match these filters.' : 'No named parents / guardians are linked to learners in this scope.'}</td></tr>
                     : visible.flatMap((parent, parentIndex) => parent.children.map((child, childIndex) => <tr key={`${parent.key}:${child.learnerId}`} className={parentIndex === visible.length - 1 ? 'is-last-parent' : undefined}>

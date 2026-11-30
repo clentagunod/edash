@@ -672,7 +672,7 @@
 .student-card-paper-canvas.is-editing .student-card-canvas-card.is-selected { outline: 2px solid var(--blue-600); outline-offset: 2px; }
 .student-card-paper-canvas.is-editing .student-card-canvas-card:not(.is-selected) .student-card-canvas-label { background: var(--ink-500); }
 .student-card-canvas-label { color: var(--studio-accent-ink); }
-body:is([data-theme="dracula"], [data-theme="monokai"], [data-theme="beach"], [data-theme="nord"], [data-theme="forest"], [data-theme="clentindustries-theme"]) .student-card-app { --studio-accent-ink: #16213a; }
+body:is([data-theme="dracula"], [data-theme="monokai"], [data-theme="beach"], [data-theme="nord"], [data-theme="forest"], [data-theme="clentindustries-theme"], [data-theme="darcula"], [data-theme="high-contrast"], [data-theme="gruvbox-dark"]) .student-card-app { --studio-accent-ink: #16213a; }
 .student-card-canvas-empty { margin: 16px; text-align: center; color: #6b7690; }
 
 .student-card-canvas-label {

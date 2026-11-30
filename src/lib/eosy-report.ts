@@ -7,6 +7,7 @@ import { escapeHtml, renderShell } from './shell';
 import { compareProfileLearners, formatLearnerName, formatProfileLearnerName } from './learner-sorting';
 import { rememberFilterControls, restoreFilterControls } from './preference-runtime';
 import { initProfileSortControls } from './profile-list-sorting';
+import { tableLoadingRows } from "./loading-placeholders";
 
 export let EOSY_REPORT_DATA = null;
 export let EOSY_REPORT_PAGE = 1;
@@ -36,7 +37,7 @@ export async function loadEosyReport(schoolYear) {
   initProfileSortControls('eosy', () => { EOSY_REPORT_PAGE = 1; renderEosyReport(); });
   EOSY_REPORT_PAGE = 1;
   const body = document.getElementById("eosyStatusTableBody");
-  body.innerHTML = `<tr><td colspan="5" class="state-row">Loading EOSY report...</td></tr>`;
+  body.innerHTML = tableLoadingRows(5, "Loading EOSY report...");
   try {
     EOSY_REPORT_DATA = await LPSApi.getReportsData(schoolYear);
     document.getElementById("eosyDemoBanner").style.display = "none";

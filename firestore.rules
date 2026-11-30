@@ -193,7 +193,7 @@ service cloud.firestore {
       return prefs is map
         && prefs.keys().hasAll(["theme", "inspectLearner"])
         && prefs.keys().hasOnly(["theme", "inspectLearner", "rememberFilters", "landingPage", "tableDensity", "tablePageSize", "hiddenLearnerColumns", "textSize", "privacyMode", "reduceMotion", "photoCacheEnabled"])
-        && prefs.theme in ["Light", "Dark", "Dracula", "Monokai", "Beach", "Nord", "Forest", "ClentIndustries Theme"]
+        && prefs.theme in ["Light", "Dark", "Dracula", "Monokai", "Beach", "Nord", "Forest", "ClentIndustries Theme", "Darcula", "High Contrast", "Solarized Light", "Gruvbox Dark", "Catppuccin Latte"]
         && prefs.inspectLearner is bool
         && prefs.get("rememberFilters", true) is bool
         && prefs.get("landingPage", "dashboard.html") in ["dashboard.html", "masterlist.html", "enrollment-data.html", "reading-profile.html", "math-profile.html", "grades-profile.html", "nutritional-status.html", "settings.html"]

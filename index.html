@@ -44,13 +44,18 @@
       'Beach': 'beach',
       'Nord': 'nord',
       'Forest': 'forest',
-      'ClentIndustries Theme': 'clentindustries-theme'
+      'ClentIndustries Theme': 'clentindustries-theme',
+      'Darcula': 'darcula',
+      'High Contrast': 'high-contrast',
+      'Solarized Light': 'solarized-light',
+      'Gruvbox Dark': 'gruvbox-dark',
+      'Catppuccin Latte': 'catppuccin-latte'
     };
     var __lpsSavedTheme = __lpsThemeMap[__lpsThemeName] || 'light';
     if (!__lpsThemeIndependentRoute && __lpsCachedProfile && __lpsCachedProfile.uid && __lpsCachedProfile.uid !== 'guest') {
       document.documentElement.dataset.theme = __lpsSavedTheme;
     }
-    if (!__lpsThemeIndependentRoute && ['dark', 'dracula', 'monokai', 'nord', 'forest', 'clentindustries-theme'].includes(__lpsSavedTheme)) {
+    if (!__lpsThemeIndependentRoute && ['dark', 'dracula', 'monokai', 'nord', 'forest', 'clentindustries-theme', 'darcula', 'high-contrast', 'gruvbox-dark'].includes(__lpsSavedTheme)) {
       document.documentElement.classList.add('dark-mode-preload');
     }
   } catch (error) {
@@ -59,8 +64,8 @@
 </script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:ital,wght@0,400..800;1,400&display=swap" rel="stylesheet">
 <link rel="icon" type="image/png" href="/assets/favicon.png" onerror="this.remove()" />
 
 <!--

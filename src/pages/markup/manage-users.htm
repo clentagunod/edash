@@ -339,10 +339,19 @@
       <details class="admin-accordion admin-access-accordion">
         <summary class="admin-accordion-summary">
           <span class="admin-accordion-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 20 6v5c0 5-3.4 8.4-8 10-4.6-1.6-8-5-8-10V6l8-3Z"/><path d="M9 12h6M12 9v6"/></svg></span>
-          <span class="admin-accordion-copy"><strong>Access, profile editing &amp; retention</strong><small>Parent Portal access, teacher profile editing, promotion and retention, and Trash retention</small></span>
+          <span class="admin-accordion-copy"><strong>Access, profile editing &amp; retention</strong><small>School sign-in link, Parent Portal access, teacher profile editing, promotion and retention, and Trash retention</small></span>
           <svg class="admin-accordion-chevron" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
         </summary>
         <div class="admin-accordion-content admin-access-settings">
+      <section class="panel admin-parent-access-panel" aria-labelledby="adminSchoolLoginLinkTitle">
+        <div class="admin-parent-access-copy">
+          <div>
+            <h3 id="adminSchoolLoginLinkTitle">School sign-in link</h3>
+            <p>Open your school’s sign-in page directly, without the school directory.</p>
+          </div>
+        </div>
+        <div id="adminSchoolLoginLinkRoot"></div>
+      </section>
       <section class="panel admin-parent-access-panel" aria-labelledby="adminParentAccessTitle">
         <div class="admin-parent-access-copy">
           <div>
@@ -548,7 +557,7 @@
               <thead>
                 <tr><th>Timestamp</th><th>User</th><th>Action</th><th>Sheet</th><th>Record / ID</th><th>Old Value</th><th>New Value</th><th>IP / Session</th></tr>
               </thead>
-              <tbody id="auditTableBody"><tr><td colspan="8" class="state-row">Loading audit entries…</td></tr></tbody>
+              <tbody id="auditTableBody"><tr class="table-loading-status"><td colspan="8" class="state-row state-row--loading"><span role="status"><span class="inline-spinner" aria-hidden="true"></span>Loading audit entries…</span></td></tr><tr class="table-skeleton-row" aria-hidden="true" style="--skeleton-row:0"><td><span class="skeleton skeleton-text" style="width:72%"></span></td><td><span class="skeleton skeleton-text" style="width:48%"></span></td><td><span class="skeleton skeleton-text" style="width:60%"></span></td><td><span class="skeleton skeleton-text" style="width:36%"></span></td><td><span class="skeleton skeleton-text" style="width:54%"></span></td><td><span class="skeleton skeleton-text" style="width:42%"></span></td><td><span class="skeleton skeleton-text" style="width:66%"></span></td><td><span class="skeleton skeleton-text" style="width:38%"></span></td></tr><tr class="table-skeleton-row" aria-hidden="true" style="--skeleton-row:1"><td><span class="skeleton skeleton-text" style="width:60%"></span></td><td><span class="skeleton skeleton-text" style="width:54%"></span></td><td><span class="skeleton skeleton-text" style="width:42%"></span></td><td><span class="skeleton skeleton-text" style="width:66%"></span></td><td><span class="skeleton skeleton-text" style="width:38%"></span></td><td><span class="skeleton skeleton-text" style="width:72%"></span></td><td><span class="skeleton skeleton-text" style="width:48%"></span></td><td><span class="skeleton skeleton-text" style="width:60%"></span></td></tr><tr class="table-skeleton-row" aria-hidden="true" style="--skeleton-row:2"><td><span class="skeleton skeleton-text" style="width:66%"></span></td><td><span class="skeleton skeleton-text" style="width:38%"></span></td><td><span class="skeleton skeleton-text" style="width:72%"></span></td><td><span class="skeleton skeleton-text" style="width:48%"></span></td><td><span class="skeleton skeleton-text" style="width:60%"></span></td><td><span class="skeleton skeleton-text" style="width:36%"></span></td><td><span class="skeleton skeleton-text" style="width:54%"></span></td><td><span class="skeleton skeleton-text" style="width:42%"></span></td></tr><tr class="table-skeleton-row" aria-hidden="true" style="--skeleton-row:3"><td><span class="skeleton skeleton-text" style="width:60%"></span></td><td><span class="skeleton skeleton-text" style="width:60%"></span></td><td><span class="skeleton skeleton-text" style="width:36%"></span></td><td><span class="skeleton skeleton-text" style="width:54%"></span></td><td><span class="skeleton skeleton-text" style="width:42%"></span></td><td><span class="skeleton skeleton-text" style="width:66%"></span></td><td><span class="skeleton skeleton-text" style="width:38%"></span></td><td><span class="skeleton skeleton-text" style="width:72%"></span></td></tr></tbody>
             </table>
           </div>
           <div class="audit-pagination" aria-label="Audit log pagination">

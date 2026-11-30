@@ -177,14 +177,14 @@ export function renderBreakdownTable(rows) {
   document.getElementById("breakdownTableBody").innerHTML = rows.map((r) => `
     <tr>
       <td class="cell-name">${escapeHtml(r.gradeLevel)}</td>
-      <td>${r.total}</td>
-      <td>${r.male || 0}</td>
-      <td>${r.female || 0}</td>
-      <td><span class="badge badge-4ps">${r.fourPs}</span></td>
-      <td><span class="badge badge-ip">${r.ip}</span></td>
-      <td><span class="badge badge-sned">${r.sned}</span></td>
-      <td><span class="badge badge-aral">${r.aral}</span></td>
-      <td><span class="badge badge-muslim">${r.muslim || 0}</span></td>
+      <td class="number-cell">${r.total}</td>
+      <td class="number-cell">${r.male || 0}</td>
+      <td class="number-cell">${r.female || 0}</td>
+      <td class="number-cell"><span class="badge badge-4ps">${r.fourPs}</span></td>
+      <td class="number-cell"><span class="badge badge-ip">${r.ip}</span></td>
+      <td class="number-cell"><span class="badge badge-sned">${r.sned}</span></td>
+      <td class="number-cell"><span class="badge badge-aral">${r.aral}</span></td>
+      <td class="number-cell"><span class="badge badge-muslim">${r.muslim || 0}</span></td>
     </tr>`).join("") || `<tr><td colspan="9" class="state-row">No data available.</td></tr>`;
 }
 

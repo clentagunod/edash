@@ -8,6 +8,7 @@ import { escapeHtml, formatAppDate, renderShell } from './shell';
 import { debounce } from './learner-list';
 import { cancelLearnerMovement, deleteArchiveRecord, openArchiveEditor } from './archive-editor';
 import { compareLearnersBySurname, formatLearnerNameSurnameFirst } from './learner-sorting';
+import { tableLoadingRows } from "./loading-placeholders";
 
 export let dropoutRecords = [];
 export let dropoutPage = 1;
@@ -29,7 +30,7 @@ export async function initDropout() {
 
 export async function loadDropout(schoolYear) {
   const body = document.getElementById("dropoutTableBody");
-  if (body) body.innerHTML = `<tr><td colspan="7" class="state-row">Loading dropout records…</td></tr>`;
+  if (body) body.innerHTML = tableLoadingRows(7, "Loading dropout records…");
 
   try {
     dropoutRecords = await LPSApi.getArchiveRecords("dropout", schoolYear);

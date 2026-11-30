@@ -70,10 +70,10 @@ describe('LoginPage school accent', () => {
   });
 
   it.each([
-    ['public/assets/school/logo.png', '/assets/school/logo.png'],
-    ['assets/school/logo.png', '/assets/school/logo.png'],
+    ['public/assets/school/logo.png', '/assets/school/logo.webp'],
+    ['assets/school/logo.png', '/assets/school/logo.webp'],
     ['https://images.example/school.png', 'https://images.example/school.png'],
-  ])('renders a configured logo path or URL: %s', async (reference, expected) => {
+  ])('renders a configured logo path or URL (local images as WebP): %s', async (reference, expected) => {
     window.history.replaceState(null, '', '/login');
     loginSchool.logoUrl = reference;
     await act(async () => root.render(createElement(LoginPage)));
@@ -108,6 +108,20 @@ describe('LoginPage school accent', () => {
     const loginShell = container.querySelector<HTMLElement>('.login-shell');
     expect(loginShell?.style.getPropertyValue('--school-accent')).toBe('#667064');
     expect(loginShell?.dataset.schoolAccent).toBe('true');
+  });
+
+  it('falls back to the neutral accent when the school color is not a valid hex color', async () => {
+    loginSchool.colorGradientTag = 'red; background: url(x)';
+    await act(async () => root.render(createElement(LoginPage)));
+
+    expect(container.querySelector<HTMLElement>('.login-shell')?.style.getPropertyValue('--school-accent')).toBe('#667064');
+  });
+
+  it('leaves text on the school color to the stylesheet (always plain white), even for light colors', async () => {
+    loginSchool.colorGradientTag = '#FACC15';
+    await act(async () => root.render(createElement(LoginPage)));
+
+    expect(container.querySelector<HTMLElement>('.login-shell')?.style.getPropertyValue('--school-accent-ink')).toBe('');
   });
 
   it('displays the registry project name as text beside the school logo', async () => {

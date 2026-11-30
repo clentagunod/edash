@@ -12,6 +12,8 @@ import TestModeStamp from '../components/TestModeStamp';
 import { parentPortalPath } from '../lib/parent-portal-links';
 import { normalizeAssetReference } from '../../shared/asset-reference.mjs';
 import { appPagePath } from '../lib/page-paths';
+import { normalizeHexColor, readableTextColor } from '../lib/color-contrast';
+import { preferWebp } from '../lib/asset-images';
 
 export default function LoginPage() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -29,7 +31,10 @@ export default function LoginPage() {
     const loginShell = container?.querySelector<HTMLElement>('.login-shell');
     if (loginShell) {
       loginShell.dataset.schoolAccent = 'true';
-      loginShell.style.setProperty('--school-accent', school.colorGradientTag || '#667064');
+      const accent = normalizeHexColor(school.colorGradientTag, '#667064');
+      loginShell.style.setProperty('--school-accent', accent);
+      // The school color as text/icons on the light login card, shaded only when needed.
+      loginShell.style.setProperty('--school-accent-text', readableTextColor(accent));
     }
 
     const image = container?.querySelector<HTMLImageElement>('.login-brand-mark img');
@@ -46,7 +51,8 @@ export default function LoginPage() {
     const forgotLink = container?.querySelector<HTMLAnchorElement>('#forgotPasswordLink');
     const passwordToggle = container?.querySelector<HTMLButtonElement>('#togglePasswordVisibility');
     const passwordInput = container?.querySelector<HTMLInputElement>('#password');
-    const schoolLogoUrl = normalizeAssetReference(school.logoUrl);
+    const normalizedLogoUrl = normalizeAssetReference(school.logoUrl);
+    const schoolLogoUrl = normalizedLogoUrl ? preferWebp(normalizedLogoUrl) : null;
 
     if (schoolName) schoolName.textContent = school.name;
     if (schoolTagline) {

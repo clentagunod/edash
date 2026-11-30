@@ -39,6 +39,7 @@
   "rewrites": [
     { "source": "/(login|select-school|privacy-policy|register|parent)", "destination": "/" },
     { "source": "/parent/([a-z0-9][a-z0-9-]{1,62})", "destination": "/" },
+    { "source": "/login/([a-z0-9][a-z0-9-]{1,62})", "destination": "/" },
     { "source": "/pages/(dashboard|masterlist|parent-list|program-4ps|program-ip|program-sned|program-aral|program-muslim|enrollment-data|data|reports|eosy-report|grades-profile|print-card|student-card|good-moral|certificate-of-enrollment|print-good-moral|print-enrollment|request-permanent-records|outgoing-records-envelope|print-sf10-request|print-outgoing-envelope|reading-profile|math-profile|nutritional-status|transfer-info|dropout|promotion|retention|audit-log|feedback|trash|utilities|settings|preferences|manage-users|developer-console|eduai)", "destination": "/" }
   ]
 }

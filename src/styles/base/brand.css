@@ -1,0 +1,92 @@
+/* =========================================================================
+   E-Dash brand and scale tokens.
+   Shared by the tenant app (imported from tokens.css) and the isolated
+   registration entry (imported from pages/school-registration.css), so this
+   file must contain custom properties only — no element or class rules.
+   Brand colors are sampled from public/assets/edash/edash.webp:
+   deep teal → emerald → aqua.
+   ========================================================================= */
+:root {
+  /* ---- Brand palette ---------------------------------------------------- */
+  --brand-950: #0a3632;
+  --brand-900: #0f4a44;
+  --brand-800: #145d55;
+  --brand-700: #1a7265;      /* links and text on light surfaces (AA) */
+  --brand-600: #21876f;      /* emerald */
+  --brand-500: #33a581;
+  --brand-400: #55c79c;
+  --brand-aqua: #4fd8c6;
+  --brand-mint: #8fe8cf;
+  --brand-200: #bfe6d6;
+  --brand-100: #dcf1e8;
+  --brand-50: #eef8f3;
+  --brand-surface: #f4faf7;  /* page background: tinted, never plain white */
+  --brand-card: #ffffff;
+  --brand-line: #d2e5dc;
+  --brand-ink: #0f2f2a;      /* headings on light surfaces */
+  --brand-ink-soft: #456560; /* body and muted text on light surfaces (AA) */
+  --brand-on-dark: #ffffff;
+  --brand-on-dark-soft: #cdeee3;
+  --brand-danger: #b3362a;
+  --brand-danger-surface: #fdeeeb;
+
+  --brand-gradient: linear-gradient(125deg, var(--brand-950) 0%, var(--brand-800) 34%, var(--brand-600) 68%, var(--brand-aqua) 118%);
+  --brand-gradient-soft: linear-gradient(160deg, var(--brand-50) 0%, var(--brand-surface) 55%, var(--brand-100) 100%);
+  --brand-gradient-ring: linear-gradient(135deg, var(--brand-600), var(--brand-aqua));
+  --brand-gradient-highlight: linear-gradient(90deg, var(--brand-mint), var(--brand-aqua));
+  --brand-shadow: 0 1px 2px rgba(10, 54, 50, 0.06), 0 8px 24px rgba(10, 54, 50, 0.08);
+  --brand-shadow-lift: 0 2px 4px rgba(10, 54, 50, 0.06), 0 22px 44px rgba(10, 54, 50, 0.18);
+  --brand-backdrop: rgba(10, 54, 50, 0.55);
+
+  /* ---- Type scale ------------------------------------------------------- */
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+  --text-3xl: clamp(2rem, 1.4rem + 2.6vw, 3.25rem);
+  --text-display: clamp(2.5rem, 1.6rem + 4.2vw, 4.5rem);
+  --leading-tight: 1.1;
+  --leading-normal: 1.55;
+  --tracking-tight: -0.03em;
+
+  /* ---- Spacing (4px base) ----------------------------------------------- */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4.5rem;
+  --space-9: 6rem;
+  --touch-min: 2.75rem;      /* 44px minimum touch target */
+  --content-max: 76rem;
+  --content-readable: 46rem;
+  --card-min: 16.5rem;
+  --dialog-max: 56rem;
+  --rail-width: 15rem;
+  --dialog-aside: 18rem;
+  --size-icon: 1.25rem;
+  --size-icon-lg: 1.5rem;
+  --size-logo-sm: 2.25rem;
+  --size-logo-lg: 3rem;
+  --border-1: 1px;
+  --border-2: 2px;
+  --border-accent: 4px;
+
+  /* ---- Shape and motion ------------------------------------------------- */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 22px;
+  --radius-pill: 999px;
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --motion-fast: 140ms;
+  --motion-base: 220ms;
+  --motion-slow: 360ms;
+  --motion-reveal: 640ms;
+  --motion-ambient: 18s;
+}

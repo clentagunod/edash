@@ -4,6 +4,7 @@ import { DEFAULT_GRADE_TERMS_SETTINGS } from "./grading-config";
 import { normalizeRecordDocumentPreferences } from './record-document-preferences';
 import { normalizeSignatureLibrary } from './printable-signatures';
 import { normalizeAssetReference } from '../../shared/asset-reference.mjs';
+import { preferWebp, resolveAssetImage } from './asset-images';
 import { normalizeSchoolType, schoolGradeLevels } from '../../shared/school-type.mjs';
 
 import userPreferenceDefaults from "../../shared/user-preferences.json";
@@ -126,7 +127,8 @@ export function appSchoolFilePrefix() {
 }
 
 export function appBrandAssetUrl(fileName) {
-  return normalizeAssetReference(fileName) || "/assets/edash/edash.png";
+  // Local images are served as WebP when available (asset-images falls back to the original).
+  return preferWebp(normalizeAssetReference(fileName) || "/assets/edash/edash.webp");
 }
 
 export function preloadSchoolLogo(logoUrl = getStoredSchool()?.logoUrl) {
@@ -144,8 +146,14 @@ export function updateSchoolFavicon(logoUrl = getStoredSchool()?.logoUrl) {
   const favicon = document.querySelector('link[rel="icon"]') || document.createElement("link");
   favicon.rel = "icon";
   favicon.removeAttribute("onerror");
-  favicon.href = appBrandAssetUrl(logoUrl || "/assets/edash/edash.png");
+  const requested = appBrandAssetUrl(logoUrl || "/assets/edash/edash.webp");
+  favicon.removeAttribute("type");
+  favicon.setAttribute("href", requested);
   if (!favicon.isConnected) document.head.append(favicon);
+  // A tab icon cannot report a missing file, so switch to whichever candidate loads.
+  void resolveAssetImage(requested).then((found) => {
+    if (found !== requested && favicon.getAttribute("href") === requested) favicon.setAttribute("href", found);
+  });
 }
 
 export const APP_IS_PAGES_ROUTE = /[\\/]pages[\\/]/i.test(window.location.pathname);

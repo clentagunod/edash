@@ -15,6 +15,7 @@ describe('canonical application URLs', () => {
     ['/index.html', '/'], ['/index', '/'], ['/pages/', '/pages/dashboard'],
     ['/pages/dashboard.html', '/pages/dashboard'], ['/pages/preferences/', '/pages/preferences'],
     ['/register.html', '/register'], ['/parent.html', '/parent'], ['/parent/school-a/', '/parent/school-a'],
+    ['/login/school-a/', '/login/school-a'],
   ])('canonicalizes %s without redirect loops', (input, expected) => {
     expect(canonicalPagePath(input)).toBe(expected);
     expect(canonicalPagePath(expected)).toBe(expected);

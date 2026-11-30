@@ -10,10 +10,19 @@ import './styles/global.css';
 // though no page module imports firestore-api directly.
 import { initFirestoreApi } from './lib/firestore-api';
 import { APP_CONFIG, appDocumentTitle, updateSchoolFavicon } from './lib/app-config';
+import { installTooltips } from './lib/tooltips';
+import { isSchoolNeutralPath, showEdashFavicon } from './lib/edash-favicon';
+import { installAssetImageFallback } from './lib/asset-images';
 
 initFirestoreApi();
+// One shared hover/focus tooltip for every page (data-tip, icon-only buttons, titles).
+installTooltips();
+// Local images prefer .webp and fall back to the original .png/.jpg when a WebP file is missing.
+installAssetImageFallback();
 document.title = appDocumentTitle(APP_CONFIG.branding.schoolName);
-updateSchoolFavicon();
+// E-Dash pages (homepage, privacy policy) use the E-Dash icon, not the last school's logo.
+if (isSchoolNeutralPath()) showEdashFavicon();
+else updateSchoolFavicon();
 document.querySelector<HTMLMetaElement>('meta[name="description"]')?.setAttribute(
   'content',
   APP_CONFIG.branding.description,

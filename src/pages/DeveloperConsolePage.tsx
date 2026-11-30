@@ -173,7 +173,7 @@ const fieldSections: { title: string; description: string; fields: FieldDefiniti
   ] },
   { title: 'Branding', description: 'School visuals used by the selection page and workspace.', fields: [
     { path: 'colorGradientTag', label: 'Brand color', hint: 'Use a six-digit hex color, such as #50A61E.', pattern: '#[0-9a-fA-F]{6}' },
-    { path: 'logoUrl', label: 'Logo URL', required: true, hint: 'An HTTPS URL or a local asset path, such as /assets/edash/edash.png.' },
+    { path: 'logoUrl', label: 'Logo URL', required: true, hint: 'An HTTPS URL or a local asset path, such as /assets/edash/edash.webp.' },
     { path: 'videoUrl', label: 'Video URL', hint: 'An HTTPS URL or a local asset path.' },
   ] },
   { title: 'Firebase web configuration', description: 'Public web app configuration for this school’s Firebase project.', fields: [

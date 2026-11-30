@@ -62,6 +62,15 @@ describe('Admin Console collapsible sections', () => {
     expect(document.querySelector('#adminCardPreferencesPanel')?.textContent).not.toMatch(/\b0[1-3]\s*[·.-]/);
   });
 
+  it('shows the school sign-in link first in access settings, in its own labelled section', () => {
+    const document = new DOMParser().parseFromString(markup, 'text/html');
+    const settings = document.querySelector('#adminAccessPanel > .admin-access-accordion .admin-access-settings')!;
+    const first = settings.querySelector('section')!;
+    expect(first.getAttribute('aria-labelledby')).toBe('adminSchoolLoginLinkTitle');
+    expect(first.querySelector('#adminSchoolLoginLinkTitle')?.textContent).toBe('School sign-in link');
+    expect(first.querySelector('#adminSchoolLoginLinkRoot')).not.toBeNull();
+  });
+
   it('separates access configurations from user management and keeps Add User in its section', () => {
     const document = new DOMParser().parseFromString(markup, 'text/html');
     const accessAccordions = [...document.querySelectorAll('#adminAccessPanel > .admin-access-accordion')];

@@ -20,6 +20,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
   await act(async () => root.unmount()); container.remove();
+  Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
   window.history.replaceState({}, '', '/');
 });
 async function render() { await act(async () => root.render(<SchoolRegistrationPage />)); }
@@ -79,5 +80,52 @@ describe('Complete school registration page', () => {
     expect(api).toHaveBeenLastCalledWith('submitCompleteSchoolRegistration', expect.objectContaining({
       token, fields: expect.objectContaining({ nickname: 'Sample ES', schoolType: 'JHS' }), privacyAcknowledged: true, driveSharingConfirmed: true,
     }));
+  });
+
+  it('marks the school profile as the current registration step', async () => {
+    api.mockResolvedValue(invitation); await render();
+    expect(container.querySelector('.enrollment-progress [aria-current="step"]')?.textContent).toContain('School profile');
+  });
+
+  it('counts the prefilled required fields', async () => {
+    api.mockResolvedValue(invitation); await render();
+    expect(container.querySelector('.enrollment-form-footer')?.textContent).toContain('6 of 20');
+  });
+
+  it('marks a section complete once its required fields are filled', async () => {
+    api.mockResolvedValue(invitation); await render();
+    const form = container.querySelector('form')!;
+    const nickname = form.elements.namedItem('nickname') as HTMLInputElement;
+    const schoolType = form.elements.namedItem('schoolType') as HTMLSelectElement;
+    await act(async () => {
+      nickname.value = 'Sample ES'; nickname.dispatchEvent(new Event('input', { bubbles: true }));
+      schoolType.value = 'ES'; schoolType.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(container.querySelector('a[href="#section-school"]')?.classList.contains('is-complete')).toBe(true);
+    expect(container.querySelector('.enrollment-form-footer')?.textContent).toContain('8 of 20');
+  });
+
+  it('labels form sections with icons instead of numbers', async () => {
+    api.mockResolvedValue(invitation); await render();
+    const legends = [...container.querySelectorAll('legend')];
+    expect(legends).toHaveLength(5);
+    expect(legends.every(legend => legend.querySelector('svg'))).toBe(true);
+    expect(legends.map(legend => legend.textContent).join(' ')).not.toMatch(/\d/);
+  });
+
+  it('copies the registration reference', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    api.mockResolvedValue({ registrationId: 'REG-copy' }); await render();
+    const copy = container.querySelector<HTMLButtonElement>('.enrollment-copy')!;
+    await act(async () => copy.click());
+    expect(writeText).toHaveBeenCalledWith('REG-copy');
+    expect(copy.textContent).toBe('Copied');
+  });
+
+  it('hides the copy button when the clipboard is unavailable', async () => {
+    api.mockResolvedValue({ registrationId: 'REG-plain' }); await render();
+    expect(container.textContent).toContain('REG-plain');
+    expect(container.querySelector('.enrollment-copy')).toBeNull();
   });
 });

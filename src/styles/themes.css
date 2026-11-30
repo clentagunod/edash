@@ -277,3 +277,166 @@ body[data-theme="clentindustries-theme"] .btn-secondary:hover,
 body[data-theme="clentindustries-theme"] .icon-btn:hover { box-shadow: 0 0 12px rgba(0, 255, 65, .18); }
 body[data-theme="clentindustries-theme"] .settings-option:hover { border-color: var(--blue-600); }
 body[data-theme="clentindustries-theme"] ::selection { background: var(--blue-600); color: #020502; }
+
+/* =========================================================================
+   JetBrains-inspired themes: Darcula, High Contrast, Gruvbox Dark (dark;
+   these also get body.dark-mode) and Solarized Light, Catppuccin Latte
+   (light). Each keeps its own font stack and corner shape, like the themes
+   above. Fonts are system fonts only, so nothing extra is downloaded.
+   ========================================================================= */
+body[data-theme="darcula"] {
+  --bg-app: #2b2b2b;
+  --bg-card: #3c3f41;
+  --ink-900: #e6e6e6;
+  --ink-700: #c8c8c8;
+  --ink-500: #9a9da0;
+  --ink-300: #6f7274;
+  --line-200: #515658;
+  --line-100: #45494a;
+  --navy-900: #313335;
+  --navy-800: #3c3f41;
+  --blue-600: #589df6;
+  --blue-500: #7fb4ff;
+  --blue-100: #2f3e52;
+  --tag-neutral: #589df6;
+  --tag-neutral-bg: #2f3e52;
+  --on-accent: #1e1f22;
+  --font-ui: system-ui, "Segoe UI", -apple-system, sans-serif;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, .3);
+  --shadow-pop: 0 10px 28px rgba(0, 0, 0, .5);
+}
+
+body[data-theme="high-contrast"] {
+  --bg-app: #000000;
+  --bg-card: #0a0a0a;
+  --ink-900: #ffffff;
+  --ink-700: #f2f2f2;
+  --ink-500: #d6d6d6;
+  --ink-300: #b0b0b0;
+  --line-200: #9a9a9a;
+  --line-100: #5a5a5a;
+  --navy-900: #000000;
+  --navy-800: #0a0a0a;
+  --blue-600: #1aebff;
+  --blue-500: #7af3ff;
+  --blue-100: #003a40;
+  --tag-neutral: #1aebff;
+  --tag-neutral-bg: #003a40;
+  --success-600: #3dff8a;
+  --success-100: #00341a;
+  --danger-600: #ff7070;
+  --danger-100: #3d0000;
+  --warning-600: #ffd400;
+  --warning-100: #3a3000;
+  --on-accent: #000000;
+  --font-ui: "Verdana", "Segoe UI", sans-serif;
+  --radius-md: 2px;
+  --radius-lg: 3px;
+  --shadow-card: 0 0 0 1px #9a9a9a;
+  --shadow-pop: 0 0 0 2px #ffffff;
+}
+
+body[data-theme="gruvbox-dark"] {
+  --bg-app: #282828;
+  --bg-card: #32302f;
+  --ink-900: #fbf1c7;
+  --ink-700: #ebdbb2;
+  --ink-500: #bdae93;
+  --ink-300: #928374;
+  --line-200: #504945;
+  --line-100: #3c3836;
+  --navy-900: #1d2021;
+  --navy-800: #282828;
+  --blue-600: #fabd2f;
+  --blue-500: #fdd36b;
+  --blue-100: #4a3f1f;
+  --tag-neutral: #83a598;
+  --tag-neutral-bg: #34403f;
+  --on-accent: #1d2021;
+  --font-ui: "Lucida Sans", "Lucida Grande", "Segoe UI", sans-serif;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --shadow-card: 0 2px 6px rgba(0, 0, 0, .28);
+  --shadow-pop: 0 12px 30px rgba(0, 0, 0, .5);
+}
+
+body[data-theme="solarized-light"] {
+  --bg-app: #f5efdc;
+  --bg-card: #fdf6e3;
+  --ink-900: #073642;
+  --ink-700: #4f6369;
+  --ink-500: #5f7379;
+  --ink-300: #93a1a1;
+  --line-200: #e2d9bf;
+  --line-100: #eee8d5;
+  --navy-900: #073642;
+  --navy-800: #0b4452;
+  --blue-600: #1c6ea4;
+  --blue-500: #268bd2;
+  --blue-100: #e2ebe8;
+  --tag-neutral: #1f7f78;
+  --tag-neutral-bg: #e0ece6;
+  --on-accent: #ffffff;
+  --font-ui: "Optima", "Candara", "Segoe UI", sans-serif;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --shadow-card: 0 1px 2px rgba(88, 74, 36, .08);
+  --shadow-pop: 0 12px 30px rgba(88, 74, 36, .18);
+}
+
+body[data-theme="catppuccin-latte"] {
+  --bg-app: #e6e9ef;
+  --bg-card: #eff1f5;
+  --ink-900: #4c4f69;
+  --ink-700: #5c5f77;
+  --ink-500: #62657c;
+  --ink-300: #8c8fa1;
+  --line-200: #ccd0da;
+  --line-100: #dce0e8;
+  --navy-900: #303446;
+  --navy-800: #414559;
+  --blue-600: #8839ef;
+  --blue-500: #a46bf3;
+  --blue-100: #ece2fd;
+  --tag-neutral: #1e66f5;
+  --tag-neutral-bg: #dbe5fd;
+  --on-accent: #ffffff;
+  --font-ui: "Gill Sans", "Gill Sans MT", "Segoe UI", sans-serif;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --shadow-card: 0 1px 3px rgba(76, 79, 105, .08), 0 6px 18px rgba(76, 79, 105, .06);
+  --shadow-pop: 0 14px 34px rgba(76, 79, 105, .18);
+}
+
+/* New dark themes: same surface treatment as Dracula / Monokai / Nord / Forest. */
+body:is([data-theme="darcula"], [data-theme="high-contrast"], [data-theme="gruvbox-dark"]) .sidebar { background: var(--navy-900); border-right-color: var(--line-200); }
+body:is([data-theme="darcula"], [data-theme="high-contrast"], [data-theme="gruvbox-dark"]) .sidebar-brand { border-bottom-color: var(--line-200); }
+body:is([data-theme="darcula"], [data-theme="high-contrast"], [data-theme="gruvbox-dark"]) .sidebar-brand-text .name { color: var(--ink-900); }
+body:is([data-theme="darcula"], [data-theme="high-contrast"], [data-theme="gruvbox-dark"]) :is(.sidebar-brand-text .sub, .nav-group-label, .sidebar-footer) { color: var(--ink-500); }
+body:is([data-theme="darcula"], [data-theme="high-contrast"], [data-theme="gruvbox-dark"]) .nav-item { color: var(--ink-700); }
+body:is([data-theme="darcula"], [data-theme="high-contrast"], [data-theme="gruvbox-dark"]) .nav-item:hover { background: var(--bg-card); color: var(--ink-900); }
+body:is([data-theme="darcula"], [data-theme="high-contrast"], [data-theme="gruvbox-dark"]) .nav-item.is-active { background: var(--blue-100); color: var(--blue-500); }
+body:is([data-theme="darcula"], [data-theme="high-contrast"], [data-theme="gruvbox-dark"]) .nav-item.is-active svg { color: var(--blue-500); }
+body:is([data-theme="darcula"], [data-theme="high-contrast"], [data-theme="gruvbox-dark"]) :is(input, select, textarea) { background: var(--bg-app); color: var(--ink-900); border-color: var(--line-200); }
+body:is([data-theme="darcula"], [data-theme="high-contrast"], [data-theme="gruvbox-dark"]) :is(.search-box input, .select-filter, .year-switcher, .utility-result) { background: var(--bg-card); color: var(--ink-700); border-color: var(--line-200); }
+body:is([data-theme="darcula"], [data-theme="high-contrast"], [data-theme="gruvbox-dark"]) .enrollment-table .subtotal-row td { background: var(--blue-100); border-color: var(--line-200); }
+body:is([data-theme="darcula"], [data-theme="high-contrast"], [data-theme="gruvbox-dark"]) .form-alert { background: var(--blue-100) !important; color: var(--ink-900); }
+body:is([data-theme="darcula"], [data-theme="high-contrast"], [data-theme="gruvbox-dark"]) .data-table tbody tr:not(.table-skeleton-row, .table-loading-status):hover { background: var(--blue-100); }
+body:is([data-theme="darcula"], [data-theme="high-contrast"], [data-theme="gruvbox-dark"]) .data-table thead th { background: var(--bg-card); color: var(--ink-700); }
+body:is([data-theme="darcula"], [data-theme="high-contrast"], [data-theme="gruvbox-dark"]) :is(.btn-secondary, .icon-btn, .pager-btns button) { background: var(--bg-card); color: var(--ink-700); border-color: var(--line-200); }
+body:is([data-theme="darcula"], [data-theme="high-contrast"], [data-theme="gruvbox-dark"]) .settings-option:hover { border-color: var(--blue-600); }
+
+/* New light themes: warm or pastel surfaces instead of the shell default white. */
+body:is([data-theme="solarized-light"], [data-theme="catppuccin-latte"]) :is(.sidebar, .topbar, .date-chip, .icon-btn, .pager-btns button, .btn-secondary, .select-filter, .search-box input, input, select, textarea) { background-color: var(--bg-card); border-color: var(--line-200); }
+body:is([data-theme="solarized-light"], [data-theme="catppuccin-latte"]) .nav-item.is-active { background: var(--blue-100); color: var(--blue-600); }
+
+/* Text on the accent colour: dark where the accent is light (Darcula, High Contrast, Gruvbox). */
+body:is([data-theme="darcula"], [data-theme="high-contrast"], [data-theme="gruvbox-dark"]) :is(.btn-primary, .pager-btns button.is-active, .modal-footer .btn-primary) { color: var(--on-accent); }
+
+/* High Contrast: unmistakable focus, underlined links, solid outlines on surfaces. */
+body[data-theme="high-contrast"] :focus-visible { outline: 3px solid #ffd400 !important; outline-offset: 2px; }
+body[data-theme="high-contrast"] a:not(.btn, .nav-item) { text-decoration: underline; text-underline-offset: 3px; }
+body[data-theme="high-contrast"] :is(.panel, .stat-card, .modal, .topbar) { border-color: var(--line-200); }
+body[data-theme="high-contrast"] .app-tooltip { background: #ffffff; color: #000000; box-shadow: 0 0 0 2px #000000; }

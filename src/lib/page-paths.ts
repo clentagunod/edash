@@ -6,8 +6,8 @@ export function canonicalPagePath(pathname: string): string {
   if (page) return `/pages/${page[1]}`;
   const publicPage = /^\/(login|select-school|privacy-policy|register|parent)(?:\.html)?\/?$/i.exec(pathname);
   if (publicPage) return `/${publicPage[1]}`;
-  const parent = /^\/parent\/([a-z0-9-]+)\/$/i.exec(pathname);
-  return parent ? `/parent/${parent[1]}` : pathname;
+  const schoolLink = /^\/(parent|login)\/([a-z0-9-]+)\/$/i.exec(pathname);
+  return schoolLink ? `/${schoolLink[1]}/${schoolLink[2]}` : pathname;
 }
 
 /** Build a root-relative page URL, independently of the current route depth. */

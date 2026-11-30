@@ -1,0 +1,629 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280,height=720">
+<title>E-Dash promo storyboard</title>
+<!--
+  Source for public/assets/edash/video.mp4. Rendered frame by frame by
+  render.mjs: it calls window.seek(seconds) and screenshots the 1280x720 stage,
+  so every animation here is a pure function of time. Do not use CSS
+  transitions/animations or timers. Open this file through render.mjs --preview
+  (or any local server at the repo root) to inspect frames.
+  All names and numbers are synthetic sample data.
+-->
+<style>
+  :root {
+    --brand-950: #0a3632; --brand-900: #0f4a44; --brand-800: #145d55; --brand-700: #1a7265;
+    --brand-600: #21876f; --brand-500: #33a581; --brand-400: #55c79c; --brand-aqua: #4fd8c6;
+    --brand-mint: #8fe8cf; --brand-200: #bfe6d6; --brand-100: #dcf1e8; --brand-50: #eef8f3;
+    --brand-surface: #f4faf7; --brand-line: #d2e5dc; --brand-ink: #0f2f2a; --brand-ink-soft: #456560;
+    --on-dark-soft: #cdeee3;
+    --blue: #2f6fed; --amber: #d69425; --red: #d65f4c; --teal: #168b8b; --green: #56845a; --violet: #8b5cf6;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1280px; height: 720px; overflow: hidden; background: var(--brand-950); }
+  body { font-family: "Segoe UI", system-ui, sans-serif; color: var(--brand-ink); -webkit-font-smoothing: antialiased; }
+  #stage { position: relative; width: 1280px; height: 720px; overflow: hidden;
+    background: linear-gradient(125deg, var(--brand-950) 0%, var(--brand-900) 40%, var(--brand-800) 78%, #1b6e62 100%); }
+  .glow { position: absolute; border-radius: 50%; filter: blur(60px); pointer-events: none; }
+  #glowA { width: 620px; height: 620px; background: rgba(79, 216, 198, .20); left: 760px; top: -260px; }
+  #glowB { width: 520px; height: 520px; background: rgba(85, 199, 156, .16); left: -200px; top: 380px; }
+  #grid { position: absolute; inset: -80px; opacity: .10;
+    background-image: linear-gradient(rgba(255,255,255,.5) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.5) 1px, transparent 1px);
+    background-size: 64px 64px; }
+
+  .scene { position: absolute; inset: 0; opacity: 0; will-change: opacity, transform; }
+  .split { display: grid; grid-template-columns: 430px 1fr; align-items: center; gap: 36px; padding: 0 64px 0 76px; height: 100%; }
+  .kicker { display: inline-flex; align-items: center; gap: 10px; font-size: 19px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--brand-aqua); }
+  .kicker::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--brand-aqua); box-shadow: 0 0 0 5px rgba(79,216,198,.18); }
+  .headline { margin-top: 16px; font-size: 58px; line-height: 1.04; font-weight: 800; letter-spacing: -.025em; color: #fff; }
+  .headline em { font-style: normal; background: linear-gradient(90deg, var(--brand-mint), var(--brand-aqua)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .sub { margin-top: 18px; font-size: 24px; line-height: 1.35; color: var(--on-dark-soft); }
+
+  .card { background: #fff; border-radius: 22px; box-shadow: 0 2px 4px rgba(10,54,50,.08), 0 30px 70px rgba(1,20,17,.45); overflow: hidden; }
+  .card-head { display: flex; align-items: center; justify-content: space-between; padding: 18px 24px; border-bottom: 1px solid var(--brand-line); background: var(--brand-surface); }
+  .card-title { display: flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 800; color: var(--brand-ink); }
+  .card-title img { width: 30px; height: 30px; border-radius: 8px; }
+  .pill { font-size: 15px; font-weight: 700; padding: 6px 12px; border-radius: 999px; background: var(--brand-100); color: var(--brand-700); }
+  .card-body { padding: 22px 24px; }
+  .muted { color: var(--brand-ink-soft); }
+
+  /* corner mark */
+  #mark { position: absolute; left: 76px; top: 40px; display: flex; align-items: center; gap: 10px; color: #fff; font-size: 20px; font-weight: 800; letter-spacing: -.01em; opacity: 0; }
+  #mark img { width: 34px; height: 34px; border-radius: 9px; background: #fff; padding: 3px; }
+  #progress { position: absolute; left: 0; bottom: 0; height: 5px; width: 1280px; transform-origin: 0 50%; background: linear-gradient(90deg, var(--brand-mint), var(--brand-aqua)); opacity: .85; }
+
+  /* 1 intro + 10 outro */
+  .center { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .logo-tile { width: 168px; height: 168px; border-radius: 40px; background: #fff; display: grid; place-items: center; box-shadow: 0 30px 80px rgba(0,0,0,.35), 0 0 0 10px rgba(143,232,207,.14); }
+  .logo-tile img { width: 128px; height: 128px; object-fit: contain; }
+  .wordmark { margin-top: 26px; font-size: 76px; font-weight: 900; letter-spacing: -.035em; color: #fff; }
+  .tagline { margin-top: 10px; display: flex; gap: 18px; font-size: 40px; font-weight: 700; color: var(--on-dark-soft); }
+  .tagline span:last-child { color: var(--brand-mint); }
+  .cta { margin-top: 34px; display: inline-flex; align-items: center; gap: 16px; padding: 18px 30px; border-radius: 999px; background: #fff; color: var(--brand-800); font-size: 28px; font-weight: 800; box-shadow: 0 20px 50px rgba(0,0,0,.3); }
+  .cta b { color: var(--brand-600); font-weight: 800; }
+  .cta i { font-style: normal; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--brand-600); color: #fff; font-size: 22px; }
+
+  /* 2 dashboard */
+  .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .kpi { border: 1px solid var(--brand-line); border-radius: 16px; padding: 16px 18px; background: #fff; }
+  .kpi small { display: block; font-size: 15px; font-weight: 700; color: var(--brand-ink-soft); text-transform: uppercase; letter-spacing: .06em; }
+  .kpi strong { display: block; margin-top: 4px; font-size: 44px; font-weight: 900; letter-spacing: -.02em; color: var(--brand-ink); font-variant-numeric: tabular-nums; }
+  .kpi.total { background: linear-gradient(135deg, var(--brand-700), var(--brand-500)); border-color: transparent; }
+  .kpi.total small { color: var(--brand-100); } .kpi.total strong { color: #fff; }
+  .chart-label { margin: 22px 0 10px; font-size: 17px; font-weight: 800; color: var(--brand-ink); }
+  .bars { display: flex; align-items: flex-end; gap: 18px; height: 190px; padding: 0 6px; border-bottom: 2px solid var(--brand-line); }
+  .bar { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; }
+  .bar div { width: 100%; border-radius: 10px 10px 4px 4px; background: linear-gradient(180deg, var(--brand-aqua), var(--brand-600)); transform-origin: 50% 100%; }
+  .bar span { font-size: 15px; font-weight: 800; color: var(--brand-700); margin-bottom: 6px; }
+  .bar-x { display: flex; gap: 18px; padding: 8px 6px 0; }
+  .bar-x span { flex: 1; text-align: center; font-size: 15px; font-weight: 700; color: var(--brand-ink-soft); }
+
+  /* 3 masterlist */
+  .search { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border: 2px solid var(--brand-200); border-radius: 14px; font-size: 20px; color: var(--brand-ink); background: #fff; }
+  .search svg { flex: none; }
+  .caret { display: inline-block; width: 2px; height: 22px; background: var(--brand-600); vertical-align: -4px; margin-left: 1px; }
+  .rows { margin-top: 14px; display: grid; gap: 8px; }
+  .row { display: grid; grid-template-columns: 44px 1fr 196px 140px; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--brand-surface); border: 1px solid transparent; }
+  .row.hit { background: #fff; border-color: var(--brand-400); box-shadow: 0 6px 18px rgba(33,135,111,.18); }
+  .av { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 15px; font-weight: 800; }
+  .row b { font-size: 18px; font-weight: 800; } .row .gs { font-size: 16px; color: var(--brand-ink-soft); font-weight: 600; }
+  .chips { display: flex; gap: 6px; justify-content: flex-end; }
+  .chip { font-size: 13px; font-weight: 800; padding: 4px 9px; border-radius: 999px; }
+  .c-4ps { background: #e6efff; color: #2456c4; } .c-ip { background: #fff1dc; color: #a46a0d; } .c-sned { background: #f1e9ff; color: #6b3fd1; } .c-aral { background: #ddf6ee; color: #137a5c; } .c-mus { background: #ffe8e4; color: #b0402e; }
+  .count { display: flex; justify-content: space-between; margin-top: 12px; font-size: 15px; font-weight: 700; color: var(--brand-ink-soft); }
+
+  /* 4 profiles */
+  .profiles { display: grid; gap: 16px; }
+  .prof { padding: 18px 22px; }
+  .prof h4 { display: flex; justify-content: space-between; align-items: baseline; font-size: 20px; font-weight: 800; }
+  .prof h4 span { font-size: 14px; font-weight: 700; color: var(--brand-ink-soft); }
+  .stack { display: flex; height: 30px; border-radius: 9px; overflow: hidden; margin-top: 12px; background: var(--brand-50); }
+  .stack div { height: 100%; transform-origin: 0 50%; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; font-size: 14px; font-weight: 700; color: var(--brand-ink-soft); }
+  .legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .nut { display: grid; grid-template-columns: 128px 1fr; gap: 20px; align-items: center; margin-top: 6px; }
+  .donut-wrap { position: relative; width: 128px; height: 128px; }
+  .donut-wrap b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 26px; font-weight: 900; color: var(--brand-ink); }
+  .nut .legend { flex-direction: column; margin: 0; gap: 7px; }
+
+  /* 5 import & reports */
+  .imp { display: grid; gap: 16px; }
+  .drop { position: relative; height: 196px; border: 3px dashed var(--brand-200); border-radius: 18px; background: var(--brand-surface); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 18px; }
+  .drop p { font-size: 18px; font-weight: 700; color: var(--brand-ink-soft); }
+  .drop { justify-content: flex-start; padding-top: 20px; }
+  .drop .ok { position: absolute; bottom: 16px; }
+  .drop .prog { position: absolute; bottom: 26px; }
+  .file { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 14px; background: #fff; box-shadow: 0 10px 26px rgba(10,54,50,.18); font-size: 16px; font-weight: 800; }
+  .xls { width: 40px; height: 46px; border-radius: 7px; background: #1d7a46; color: #fff; display: grid; place-items: center; font-size: 13px; font-weight: 900; }
+  .prog { width: 86%; height: 12px; border-radius: 99px; background: var(--brand-100); overflow: hidden; }
+  .prog div { height: 100%; width: 100%; background: linear-gradient(90deg, var(--brand-500), var(--brand-aqua)); transform-origin: 0 50%; }
+  .ok { display: flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 800; color: var(--brand-700); }
+  .ok i { width: 28px; height: 28px; border-radius: 50%; background: var(--brand-600); color: #fff; display: grid; place-items: center; font-style: normal; font-size: 17px; }
+  .docs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .doc { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--brand-line); background: #fff; box-shadow: 0 4px 12px rgba(10,54,50,.07); }
+  .doc .ico { width: 44px; height: 52px; border-radius: 8px; background: var(--brand-50); border: 2px solid var(--brand-200); display: grid; gap: 4px; align-content: center; padding: 0 8px; }
+  .doc .ico span { height: 4px; border-radius: 2px; background: var(--brand-400); }
+  .doc b { display: block; font-size: 17px; font-weight: 800; } .doc small { font-size: 14px; color: var(--brand-ink-soft); font-weight: 600; }
+  .doc em { margin-left: auto; font-style: normal; font-size: 13px; font-weight: 800; padding: 5px 10px; border-radius: 99px; background: var(--brand-100); color: var(--brand-700); }
+
+  /* 6 printables */
+  .fan { position: relative; height: 590px; }
+  .cursor { left: 0; top: 0; transform-origin: 0 0; }
+  .paper { position: absolute; width: 300px; height: 400px; left: 50%; top: 40px; margin-left: -150px; background: #fffdf8; border-radius: 10px; box-shadow: 0 24px 60px rgba(0,0,0,.35); padding: 28px 26px; display: flex; flex-direction: column; align-items: center; transform-origin: 50% 120%; }
+  .paper .seal { width: 54px; height: 54px; border-radius: 50%; border: 4px double var(--brand-600); display: grid; place-items: center; color: var(--brand-600); font-weight: 900; font-size: 15px; }
+  .paper .ph { margin-top: 10px; font-size: 11px; letter-spacing: .14em; font-weight: 800; color: var(--brand-ink-soft); text-transform: uppercase; }
+  .paper h5 { margin-top: 14px; font-family: Georgia, "Times New Roman", serif; font-size: 22px; line-height: 1.15; text-align: center; color: var(--brand-900); }
+  .paper .nm { margin-top: 14px; font-family: Georgia, serif; font-size: 19px; font-style: italic; color: var(--brand-ink); border-bottom: 1px solid var(--brand-line); padding-bottom: 4px; }
+  .paper .ln { width: 100%; height: 6px; border-radius: 3px; background: #ece6da; margin-top: 10px; }
+  .paper .ln.s { width: 70%; }
+  .paper .sig { margin-top: auto; width: 60%; border-top: 2px solid var(--brand-ink); padding-top: 4px; text-align: center; font-size: 11px; font-weight: 700; color: var(--brand-ink-soft); }
+  .idcard { position: absolute; width: 330px; height: 208px; left: 50%; top: 200px; margin-left: -165px; border-radius: 16px; overflow: hidden; background: #fff; box-shadow: 0 24px 60px rgba(0,0,0,.4); transform-origin: 50% 50%; }
+  .idcard .band { height: 54px; background: linear-gradient(110deg, var(--brand-800), var(--brand-500)); color: #fff; display: flex; align-items: center; gap: 10px; padding: 0 16px; font-size: 15px; font-weight: 800; }
+  .idcard .band img { width: 30px; height: 30px; background: #fff; border-radius: 7px; padding: 2px; }
+  .idcard .in { display: grid; grid-template-columns: 92px 1fr; gap: 14px; padding: 14px 16px; }
+  .idcard .photo { width: 92px; height: 112px; border-radius: 10px; background: linear-gradient(180deg, var(--brand-100), var(--brand-200)); position: relative; overflow: hidden; }
+  .idcard .photo::before { content: ""; position: absolute; width: 40px; height: 40px; border-radius: 50%; background: var(--brand-400); left: 26px; top: 18px; }
+  .idcard .photo::after { content: ""; position: absolute; width: 74px; height: 60px; border-radius: 40px 40px 0 0; background: var(--brand-400); left: 9px; top: 66px; }
+  .idcard b { display: block; font-size: 19px; font-weight: 900; } .idcard small { display: block; margin-top: 4px; font-size: 13px; font-weight: 700; color: var(--brand-ink-soft); }
+  .printbtn { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 14px 26px; border-radius: 999px; background: #fff; color: var(--brand-800); font-size: 20px; font-weight: 800; box-shadow: 0 16px 40px rgba(0,0,0,.3); }
+  .cursor { position: absolute; width: 30px; height: 30px; pointer-events: none; }
+
+  /* 7 promotion */
+  .promo { display: grid; grid-template-columns: 1fr 70px 1fr; align-items: stretch; gap: 0; position: relative; }
+  .col { border-radius: 18px; padding: 16px; background: var(--brand-surface); border: 2px solid var(--brand-line); min-height: 286px; }
+  .col h4 { font-size: 20px; font-weight: 900; display: flex; justify-content: space-between; align-items: center; }
+  .col h4 span { font-size: 14px; font-weight: 800; color: var(--brand-ink-soft); }
+  .col.to { border-color: var(--brand-400); background: #f0fbf6; }
+  .arrow { display: grid; place-items: center; font-size: 40px; color: var(--brand-500); font-weight: 900; }
+  .pav { position: absolute; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 17px; border: 3px solid #fff; box-shadow: 0 6px 14px rgba(10,54,50,.25); }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 18px; }
+  .stat { border-radius: 14px; padding: 12px 14px; background: var(--brand-surface); border: 1px solid var(--brand-line); }
+  .stat small { display: block; font-size: 13px; font-weight: 800; color: var(--brand-ink-soft); text-transform: uppercase; letter-spacing: .05em; }
+  .stat strong { font-size: 32px; font-weight: 900; font-variant-numeric: tabular-nums; }
+
+  /* 8 EduAI */
+  .chat { display: flex; flex-direction: column; gap: 16px; min-height: 380px; }
+  .msg { max-width: 86%; padding: 16px 20px; border-radius: 20px; font-size: 21px; line-height: 1.4; font-weight: 600; }
+  .msg.me { align-self: flex-end; background: linear-gradient(135deg, var(--brand-700), var(--brand-500)); color: #fff; border-bottom-right-radius: 6px; }
+  .msg.ai { align-self: flex-start; background: var(--brand-surface); border: 1px solid var(--brand-line); color: var(--brand-ink); border-bottom-left-radius: 6px; }
+  .msg.ai b { color: var(--brand-700); }
+  .who { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 800; color: var(--brand-ink-soft); }
+  .spark { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: linear-gradient(135deg, var(--brand-600), var(--brand-aqua)); color: #fff; font-size: 17px; }
+  .dots { display: flex; gap: 7px; padding: 6px 2px; } .dots span { width: 11px; height: 11px; border-radius: 50%; background: var(--brand-500); }
+  .minibars { display: flex; gap: 6px; align-items: flex-end; height: 60px; margin-top: 12px; }
+  .minibars div { flex: 1; border-radius: 5px 5px 2px 2px; transform-origin: 50% 100%; }
+  .minix { display: flex; gap: 6px; margin-top: 4px; } .minix span { flex: 1; text-align: center; font-size: 13px; font-weight: 800; color: var(--brand-ink-soft); }
+  .note { display: flex; align-items: center; gap: 10px; margin-top: 4px; font-size: 15px; font-weight: 700; color: var(--brand-ink-soft); }
+
+  /* 9 access */
+  .roles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+  .role { display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 16px; background: #fff; box-shadow: 0 10px 30px rgba(1,20,17,.3); }
+  .role .ri { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; font-size: 24px; color: #fff; flex: none; }
+  .role b { display: block; font-size: 19px; font-weight: 900; } .role small { display: block; font-size: 14px; font-weight: 700; color: var(--brand-ink-soft); margin-top: 2px; }
+  .audit { margin-top: 16px; }
+  .log { display: grid; grid-template-columns: 12px 1fr auto; gap: 14px; align-items: center; padding: 11px 4px; border-bottom: 1px solid var(--brand-line); font-size: 16px; font-weight: 600; }
+  .log i { width: 10px; height: 10px; border-radius: 50%; background: var(--brand-500); }
+  .log time { font-size: 14px; color: var(--brand-ink-soft); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .lock { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: var(--brand-100); color: var(--brand-700); font-size: 15px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="grid"></div>
+  <div class="glow" id="glowA"></div>
+  <div class="glow" id="glowB"></div>
+
+  <!-- 1. Intro -->
+  <section class="scene" id="s-intro">
+    <div class="center">
+      <div class="logo-tile" id="introLogo"><img src="/public/assets/edash/edash.webp" alt=""></div>
+      <div class="wordmark" id="introWord">E-Dash</div>
+      <div class="tagline"><span data-w>Every learner.</span><span data-w>Every record.</span><span data-w>One dashboard.</span></div>
+    </div>
+  </section>
+
+  <!-- 2. Dashboard -->
+  <section class="scene" id="s-dash">
+    <div class="split">
+      <div class="cap"><div class="kicker">Dashboard</div><h2 class="headline">Live enrollment <em>at a glance</em></h2><p class="sub">Totals, grade levels and programs update as records change.</p></div>
+      <div class="card ui">
+        <div class="card-head"><div class="card-title"><img src="/public/assets/edash/edash.webp" alt="">Dashboard</div><span class="pill">S.Y. 2026–2027</span></div>
+        <div class="card-body">
+          <div class="kpis">
+            <div class="kpi total"><small>Total learners</small><strong data-count="1248">0</strong></div>
+            <div class="kpi"><small>Male</small><strong data-count="642">0</strong></div>
+            <div class="kpi"><small>Female</small><strong data-count="606">0</strong></div>
+          </div>
+          <div class="chart-label">Learners by Grade Level</div>
+          <div class="bars" id="dashBars"></div>
+          <div class="bar-x"><span>K</span><span>G1</span><span>G2</span><span>G3</span><span>G4</span><span>G5</span><span>G6</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Masterlist -->
+  <section class="scene" id="s-list">
+    <div class="split">
+      <div class="cap"><div class="kicker">Masterlist</div><h2 class="headline">Every learner, <em>one search away</em></h2><p class="sub">Sections, programs and records, organized.</p></div>
+      <div class="card ui">
+        <div class="card-head"><div class="card-title"><img src="/public/assets/edash/edash.webp" alt="">Masterlist</div><span class="pill">All Grade Levels</span></div>
+        <div class="card-body">
+          <div class="search"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1a7265" stroke-width="2.6" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><span id="q"></span><span class="caret" id="qCaret"></span><span class="muted" id="qPh">Search learners…</span></div>
+          <div class="rows" id="rows"></div>
+          <div class="count"><span id="resultCount">1,248 learners</span><span>Grade &amp; Section · Programs</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. Profiles -->
+  <section class="scene" id="s-prof">
+    <div class="split">
+      <div class="cap"><div class="kicker">Learner Profiles</div><h2 class="headline">Reading, math &amp; <em>nutrition</em></h2><p class="sub">BOSY to EOSY progress, by grade and section.</p></div>
+      <div class="profiles ui">
+        <div class="card prof"><h4>Reading Profile <span>Grade 3 · EOSY</span></h4>
+          <div class="stack" data-stack="46:#2f6fed,36:#d69425,18:#d65f4c"></div>
+          <div class="legend"><span><i style="background:#2f6fed"></i>Independent 46%</span><span><i style="background:#d69425"></i>Instructional 36%</span><span><i style="background:#d65f4c"></i>Frustration 18%</span></div>
+        </div>
+        <div class="card prof"><h4>Math Profile <span>Grade 3 · EOSY</span></h4>
+          <div class="stack" data-stack="14:#56845a,30:#2f6fed,28:#168b8b,18:#d69425,10:#d65f4c"></div>
+          <div class="legend"><span><i style="background:#56845a"></i>High-Proficient</span><span><i style="background:#2f6fed"></i>Proficient</span><span><i style="background:#168b8b"></i>Nearly-Proficient</span><span><i style="background:#d69425"></i>Low</span><span><i style="background:#d65f4c"></i>Not Proficient</span></div>
+        </div>
+        <div class="card prof"><h4>Nutritional Status <span>Baseline → Endline</span></h4>
+          <div class="nut">
+            <div class="donut-wrap"><svg width="128" height="128" viewBox="0 0 128 128" id="donut"></svg><b id="donutPct">0%</b></div>
+            <div class="legend"><span><i style="background:#21876f"></i>Normal 84%</span><span><i style="background:#ef5350"></i>Wasted 6%</span><span><i style="background:#f59e0b"></i>Overweight 6%</span><span><i style="background:#8b5cf6"></i>Obese 2% · <i style="background:#84c341"></i>Severely Wasted 2%</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. Import & reports -->
+  <section class="scene" id="s-rep">
+    <div class="split">
+      <div class="cap"><div class="kicker">Import &amp; Reports</div><h2 class="headline">Import it. <em>Report it.</em> Done.</h2><p class="sub">Bring in SF2 attendance from Excel and get reports instantly.</p></div>
+      <div class="card ui">
+        <div class="card-head"><div class="card-title"><img src="/public/assets/edash/edash.webp" alt="">Reports</div><span class="pill">Export Excel</span></div>
+        <div class="card-body imp">
+          <div class="drop">
+            <p id="dropHint">Drop the SF2 Excel file here</p>
+            <div class="file" id="file"><div class="xls">XLS</div>SF2_Grade3_Sampaguita.xlsx</div>
+            <div class="prog" id="prog"><div></div></div>
+            <div class="ok" id="ok"><i>✓</i>Daily attendance imported</div>
+          </div>
+          <div class="docs" id="docs">
+            <div class="doc"><div class="ico"><span></span><span></span><span></span></div><div><b>Enrollment Data</b><small>By grade, sex and program</small></div><em>Ready</em></div>
+            <div class="doc"><div class="ico"><span></span><span></span><span></span></div><div><b>EOSY Status Report</b><small>Promoted · Retained · Dropped Out</small></div><em>Ready</em></div>
+            <div class="doc"><div class="ico"><span></span><span></span><span></span></div><div><b>Statistics</b><small>Programs &amp; profiles by grade</small></div><em>Ready</em></div>
+            <div class="doc"><div class="ico"><span></span><span></span><span></span></div><div><b>SF2 Attendance</b><small>Grade 3 · Sampaguita</small></div><em>Ready</em></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. Printables -->
+  <section class="scene" id="s-print">
+    <div class="split">
+      <div class="cap"><div class="kicker">Printables</div><h2 class="headline">Print-ready <em>in one click</em></h2><p class="sub">Certificates, good moral, student cards and records requests.</p></div>
+      <div class="fan ui" id="fan">
+        <div class="paper" data-paper><div class="seal">SES</div><div class="ph">Sample Elementary School</div><h5>Certificate of Enrollment</h5><div class="nm">Maria Luisa Santos</div><div class="ln"></div><div class="ln"></div><div class="ln s"></div><div class="sig">School Head</div></div>
+        <div class="paper" data-paper><div class="seal">SES</div><div class="ph">Sample Elementary School</div><h5>Certificate of Good Moral Character</h5><div class="nm">Juan Miguel Reyes</div><div class="ln"></div><div class="ln"></div><div class="ln s"></div><div class="sig">School Head</div></div>
+        <div class="paper" data-paper><div class="seal">SES</div><div class="ph">Sample Elementary School</div><h5>Request for Permanent Records</h5><div class="nm">Angela Dela Cruz</div><div class="ln"></div><div class="ln"></div><div class="ln s"></div><div class="sig">Registrar</div></div>
+        <div class="idcard" id="idcard"><div class="band"><img src="/public/assets/edash/edash.webp" alt="">Sample Elementary School</div><div class="in"><div class="photo"></div><div><b>Paolo Santos</b><small>Grade 5 · Ilang-Ilang</small><small>S.Y. 2026–2027</small><small>Learner ID 0000-1248</small></div></div></div>
+        <div class="printbtn" id="printBtn"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#145d55" stroke-width="2.4" stroke-linejoin="round"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg>Print</div>
+        <svg class="cursor" id="cursor" viewBox="0 0 24 24"><path d="M4 2l16 9-7 2-3 7z" fill="#fff" stroke="#0a3632" stroke-width="1.6" stroke-linejoin="round"/></svg>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7. Promotion -->
+  <section class="scene" id="s-promo">
+    <div class="split">
+      <div class="cap"><div class="kicker">End of School Year</div><h2 class="headline">Promote a class <em>in seconds</em></h2><p class="sub">EOSY status, transfers and dropouts tracked for you.</p></div>
+      <div class="card ui">
+        <div class="card-head"><div class="card-title"><img src="/public/assets/edash/edash.webp" alt="">Promotion</div><span class="pill">Promoted learners</span></div>
+        <div class="card-body">
+          <div class="promo" id="promo">
+            <div class="col"><h4>Grade 3 <span>Sampaguita</span></h4></div>
+            <div class="arrow">→</div>
+            <div class="col to"><h4>Grade 4 <span>S.Y. 2027–2028</span></h4></div>
+          </div>
+          <div class="stats">
+            <div class="stat"><small>Promoted</small><strong data-count="32">0</strong></div>
+            <div class="stat"><small>Retained</small><strong data-count="1">0</strong></div>
+            <div class="stat"><small>Transferred</small><strong data-count="2">0</strong></div>
+            <div class="stat"><small>Dropped Out</small><strong data-count="0">0</strong></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8. EduAI -->
+  <section class="scene" id="s-ai">
+    <div class="split">
+      <div class="cap"><div class="kicker">EduAI</div><h2 class="headline">Ask your school <em>a question</em></h2><p class="sub">Answers from school-level summaries, never individual learner data.</p></div>
+      <div class="card ui">
+        <div class="card-head"><div class="card-title"><span class="spark">✦</span>EduAI</div><span class="pill">School Admin</span></div>
+        <div class="card-body chat">
+          <div class="msg me" id="askMsg"><span id="ask"></span><span class="caret" id="askCaret" style="background:#fff"></span></div>
+          <div class="who" id="aiWho"><span class="spark">✦</span>EduAI</div>
+          <div class="msg ai" id="aiMsg">
+            <div class="dots" id="dots"><span></span><span></span><span></span></div>
+            <div id="answer"><b>83 learners</b> are at the Frustration level, mostly in <b>Grades 2–3</b>. Small-group reading sessions are suggested.
+              <div class="minibars" id="aiBars"></div>
+              <div class="minix"><span>G1</span><span>G2</span><span>G3</span><span>G4</span><span>G5</span><span>G6</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 9. Access -->
+  <section class="scene" id="s-access">
+    <div class="split">
+      <div class="cap"><div class="kicker">Secure Access</div><h2 class="headline">The right access <em>for every role</em></h2><p class="sub">Staff accounts, a parent portal and a full audit log.</p></div>
+      <div class="ui">
+        <div class="roles" id="roles">
+          <div class="role"><div class="ri" style="background:#145d55">★</div><div><b>School Admin</b><small>Users, settings, all records</small></div></div>
+          <div class="role"><div class="ri" style="background:#2f6fed">✎</div><div><b>Registrar</b><small>Enrollment &amp; printables</small></div></div>
+          <div class="role"><div class="ri" style="background:#d69425">◉</div><div><b>Teacher</b><small>Own grade &amp; section only</small></div></div>
+          <div class="role"><div class="ri" style="background:#8b5cf6">♥</div><div><b>Parent</b><small>Parent portal</small></div></div>
+        </div>
+        <div class="card audit">
+          <div class="card-head"><div class="card-title"><span class="lock">🔒</span>Audit Log</div><span class="pill">Today</span></div>
+          <div class="card-body" style="padding:8px 22px 12px" id="logs">
+            <div class="log"><i></i><span>Registrar updated a learner record</span><time>9:41 AM</time></div>
+            <div class="log"><i></i><span>Teacher imported SF2 attendance</span><time>10:02 AM</time></div>
+            <div class="log"><i></i><span>Admin added a new teacher account</span><time>10:15 AM</time></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 10. Outro -->
+  <section class="scene" id="s-outro">
+    <div class="center">
+      <div class="logo-tile" id="outroLogo"><img src="/public/assets/edash/edash.webp" alt=""></div>
+      <div class="wordmark" id="outroWord">E-Dash</div>
+      <div class="tagline" id="outroTag" style="font-size:32px"><span>School records, simplified.</span></div>
+      <div class="cta" id="cta"><i>→</i>Register your school · <b>register.edash.online</b></div>
+    </div>
+  </section>
+
+  <div id="mark"><img src="/public/assets/edash/edash.webp" alt="">E-Dash</div>
+  <div id="progress"></div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const outCubic = (x) => 1 - Math.pow(1 - x, 3);
+  const inOutCubic = (x) => (x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+  const outBack = (x) => { const c = 1.6; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+  // Progress 0..1 of time t through [t0, t1], eased.
+  const tw = (t, t0, t1, ease = outCubic) => ease(clamp((t - t0) / (t1 - t0)));
+  const lerp = (a, b, p) => a + (b - a) * p;
+  const style = (el, { o, x = 0, y = 0, s = 1, r = 0 } = {}) => {
+    if (o !== undefined) el.style.opacity = o;
+    el.style.transform = `translate(${x}px, ${y}px) scale(${s}) rotate(${r}deg)`;
+  };
+  // Standard entrance: fade + rise, starting at t0 over d seconds.
+  const rise = (el, t, t0, d = .55, dist = 26) => { const p = tw(t, t0, t0 + d); style(el, { o: p, y: (1 - p) * dist }); return p; };
+  const fmt = (n) => Math.round(n).toLocaleString('en-US');
+
+  const FADE_IN = .5, FADE_OUT = .45;
+  const scenes = [];
+  const scene = (id, dur, update) => scenes.push({ el: document.getElementById(id), dur, update });
+
+  // Shared caption + UI entrance for split scenes.
+  const splitIntro = (root, t) => {
+    const cap = $('.cap', root);
+    if (cap) {
+      rise($('.kicker', cap), t, .05);
+      rise($('.headline', cap), t, .15, .6, 34);
+      rise($('.sub', cap), t, .45);
+    }
+    const ui = $('.ui', root);
+    if (ui) { const p = tw(t, .2, .95); style(ui, { o: p, x: (1 - p) * 70, s: lerp(.96, 1, p) }); }
+  };
+
+  // ---------- 1. Intro (4.5s)
+  scene('s-intro', 4.5, (t, root) => {
+    const pl = tw(t, .1, .9, outBack);
+    style($('#introLogo'), { o: tw(t, .1, .5), s: lerp(.4, 1, pl), r: lerp(-14, 0, pl) });
+    rise($('#introWord'), t, .65, .6, 30);
+    $$('[data-w]', root).forEach((w, i) => rise(w, t, 1.35 + i * .55, .55, 24));
+  });
+
+  // ---------- 2. Dashboard (5s)
+  const gradeVals = [168, 182, 176, 171, 180, 186, 185];
+  const bars = $('#dashBars');
+  gradeVals.forEach((v) => { const b = document.createElement('div'); b.className = 'bar'; b.innerHTML = `<span>${v}</span><div style="height:${(v / 200) * 160}px"></div>`; bars.append(b); });
+  scene('s-dash', 5, (t, root) => {
+    splitIntro(root, t);
+    $$('[data-count]', root).forEach((el, i) => { el.textContent = fmt(+el.dataset.count * tw(t, .7 + i * .12, 2.3)); });
+    $$('.bar', bars).forEach((b, i) => {
+      const p = tw(t, 1.1 + i * .12, 1.8 + i * .12, outBack);
+      $('div', b).style.transform = `scaleY(${Math.max(0, p)})`;
+      $('span', b).style.opacity = tw(t, 1.6 + i * .12, 2 + i * .12);
+    });
+  });
+
+  // ---------- 3. Masterlist (5s)
+  const learners = [
+    ['MS', 'Santos, Maria Luisa', 'Grade 3 · Sampaguita', [['4Ps', 'c-4ps']], '#21876f', true],
+    ['JR', 'Reyes, Juan Miguel', 'Grade 3 · Sampaguita', [['SNED', 'c-sned']], '#2f6fed', false],
+    ['AD', 'Dela Cruz, Angela', 'Grade 4 · Rosal', [['IP', 'c-ip']], '#d69425', false],
+    ['PS', 'Santos, Paolo', 'Grade 5 · Ilang-Ilang', [['ARAL', 'c-aral']], '#8b5cf6', true],
+    ['MB', 'Bautista, Mark', 'Grade 2 · Gumamela', [['4Ps', 'c-4ps'], ['IP', 'c-ip']], '#d65f4c', false],
+    ['LG', 'Garcia, Liza', 'Grade 6 · Narra', [['Muslim', 'c-mus']], '#168b8b', false],
+  ];
+  const rows = $('#rows');
+  learners.forEach(([ini, name, gs, chips, color]) => {
+    const r = document.createElement('div'); r.className = 'row';
+    r.innerHTML = `<div class="av" style="background:${color}">${ini}</div><b>${name}</b><span class="gs">${gs}</span><div class="chips">${chips.map(([c, k]) => `<span class="chip ${k}">${c}</span>`).join('')}</div>`;
+    rows.append(r);
+  });
+  scene('s-list', 5, (t, root) => {
+    splitIntro(root, t);
+    const query = 'Santos';
+    const typed = Math.floor(clamp((t - 2.1) / .65) * query.length);
+    $('#q').textContent = query.slice(0, typed);
+    $('#qPh').style.display = typed ? 'none' : '';
+    $('#qCaret').style.opacity = (t > 1.6 && t < 3.6 && Math.floor(t * 2.4) % 2 === 0) || (t > 2.1 && t < 2.8) ? 1 : 0;
+    const filter = tw(t, 2.85, 3.35);
+    $$('.row', rows).forEach((r, i) => {
+      const p = tw(t, .75 + i * .11, 1.25 + i * .11);
+      const hit = learners[i][5];
+      r.classList.toggle('hit', hit && filter > .5);
+      style(r, { o: p * (hit ? 1 : lerp(1, .28, filter)), x: (1 - p) * 40, s: hit ? lerp(1, 1.015, filter) : 1 });
+    });
+    $('#resultCount').textContent = filter > .5 ? '2 learners match “Santos”' : '1,248 learners';
+  });
+
+  // ---------- 4. Profiles (5s)
+  $$('[data-stack]').forEach((s) => s.dataset.stack.split(',').forEach((seg) => {
+    const [w, c] = seg.split(':'); const d = document.createElement('div'); d.style.width = w + '%'; d.style.background = c; s.append(d);
+  }));
+  const donutSegs = [[84, '#21876f'], [6, '#ef5350'], [6, '#f59e0b'], [2, '#8b5cf6'], [2, '#84c341']];
+  const R = 48, C = 2 * Math.PI * R;
+  const donut = $('#donut');
+  donut.innerHTML = `<circle cx="64" cy="64" r="${R}" fill="none" stroke="#eef8f3" stroke-width="20"/>` +
+    donutSegs.map(([, c]) => `<circle cx="64" cy="64" r="${R}" fill="none" stroke="${c}" stroke-width="20" transform="rotate(-90 64 64)"/>`).join('');
+  scene('s-prof', 5, (t, root) => {
+    splitIntro(root, t);
+    $$('.prof', root).forEach((card, i) => {
+      const p = tw(t, .35 + i * .22, .9 + i * .22); style(card, { o: p, x: (1 - p) * 50 });
+      $$('.stack div', card).forEach((d, j) => { d.style.transform = `scaleX(${tw(t, 1 + i * .3 + j * .1, 1.6 + i * .3 + j * .1)})`; });
+    });
+    const p = tw(t, 1.8, 3.1, inOutCubic);
+    let acc = 0;
+    $$('circle', donut).slice(1).forEach((c, i) => {
+      const len = (donutSegs[i][0] / 100) * C * p;
+      c.setAttribute('stroke-dasharray', `${len} ${C}`);
+      c.setAttribute('stroke-dashoffset', `${-acc}`);
+      acc += len;
+    });
+    $('#donutPct').textContent = Math.round(84 * p) + '%';
+  });
+
+  // ---------- 5. Import & reports (5s)
+  scene('s-rep', 5, (t, root) => {
+    splitIntro(root, t);
+    const fp = tw(t, .9, 1.6, outBack);
+    style($('#file'), { o: tw(t, .9, 1.2), y: lerp(-120, 0, fp), s: lerp(.85, 1, fp), r: lerp(-8, 0, fp) });
+    $('#dropHint').style.opacity = 1 - tw(t, 1.1, 1.4) * .4;
+    const pg = tw(t, 1.7, 2.7, inOutCubic);
+    $('#prog').style.opacity = tw(t, 1.6, 1.8) * (1 - tw(t, 2.8, 3));
+    $('#prog div').style.transform = `scaleX(${pg})`;
+    const ok = tw(t, 2.8, 3.2, outBack); style($('#ok'), { o: tw(t, 2.8, 3), s: lerp(.6, 1, ok) });
+    $$('.doc', $('#docs')).forEach((d, i) => { const p = tw(t, 2.95 + i * .2, 3.5 + i * .2); style(d, { o: p, x: (1 - p) * 40 }); });
+  });
+
+  // ---------- 6. Printables (5s)
+  scene('s-print', 5, (t, root) => {
+    splitIntro(root, t);
+    const fan = tw(t, .9, 1.9, outBack);
+    const papers = $$('[data-paper]', root);
+    const pose = [[-150, -13, 30], [0, 0, 0], [150, 13, 30]];
+    papers.forEach((p, i) => {
+      const [x, r, y] = pose[i];
+      style(p, { o: tw(t, .6, .9), x: x * fan, y: y * fan - 20, r: r * fan, s: .92 });
+    });
+    const ip = tw(t, 2.2, 2.9, outBack);
+    style($('#idcard'), { o: tw(t, 2.2, 2.45), y: 70 + (1 - ip) * 80, s: lerp(.7, 1.02, ip), r: lerp(10, -4, ip) });
+    // cursor glides to the Print button and clicks it at ~3.6s
+    const btn = $('#printBtn');
+    const press = tw(t, 3.55, 3.7) - tw(t, 3.7, 3.9);
+    btn.style.opacity = tw(t, 1.2, 1.5);
+    btn.style.transform = `translateX(-50%) scale(${1 - press * .08})`;
+    btn.style.background = t > 3.65 ? '#dcf1e8' : '#fff';
+    const cp = tw(t, 2.7, 3.5, inOutCubic);
+    // Land on the Print button's right half (button is centered at the bottom of #fan).
+    const fanEl = $('#fan');
+    const tx = fanEl.offsetWidth / 2 + 30, ty = fanEl.offsetHeight - 34;
+    style($('#cursor'), { o: tw(t, 2.6, 2.8), x: lerp(tx + 170, tx, cp), y: lerp(ty + 10, ty, cp), s: 1 - press * .15 });
+  });
+
+  // ---------- 7. Promotion (4.5s)
+  const promo = $('#promo');
+  const pavColors = ['#21876f', '#2f6fed', '#d69425', '#8b5cf6', '#d65f4c', '#168b8b', '#56845a', '#1a7265'];
+  const pavIni = ['MS', 'JR', 'KA', 'RV', 'BT', 'CL', 'NO', 'EP'];
+  const pavs = pavIni.map((ini, i) => { const a = document.createElement('div'); a.className = 'pav'; a.style.background = pavColors[i]; a.textContent = ini; promo.append(a); return a; });
+  scene('s-promo', 4.5, (t, root) => {
+    splitIntro(root, t);
+    const colW = (promo.offsetWidth - 70) / 2;
+    pavs.forEach((a, i) => {
+      const cx = 18 + (i % 4) * 62, cy = 58 + Math.floor(i / 4) * 70;
+      const p = tw(t, 1.3 + i * .14, 2.0 + i * .14, inOutCubic);
+      const x = lerp(cx, cx + colW + 70, p), y = cy - Math.sin(p * Math.PI) * 60;
+      style(a, { o: tw(t, .6 + i * .05, .9 + i * .05), x, y, s: 1 + Math.sin(p * Math.PI) * .18 });
+      a.style.left = '0px'; a.style.top = '0px';
+    });
+    $$('[data-count]', root).forEach((el) => { el.textContent = fmt(+el.dataset.count * tw(t, 1.6, 3.2)); });
+  });
+
+  // ---------- 8. EduAI (5.5s)
+  const question = 'Which grades need reading support?';
+  const aiVals = [[8, '#d65f4c'], [31, '#d65f4c'], [29, '#d65f4c'], [9, '#d69425'], [4, '#d69425'], [2, '#2f6fed']];
+  const aiBars = $('#aiBars');
+  aiVals.forEach(([v, c]) => { const d = document.createElement('div'); d.style.height = (v / 31) * 100 + '%'; d.style.background = c; aiBars.append(d); });
+  scene('s-ai', 5.5, (t, root) => {
+    splitIntro(root, t);
+    const n = Math.floor(clamp((t - .9) / 1.25) * question.length);
+    $('#ask').textContent = question.slice(0, n);
+    style($('#askMsg'), { o: tw(t, .8, 1), y: (1 - tw(t, .8, 1.1)) * 16 });
+    $('#askCaret').style.display = t < 2.25 ? '' : 'none';
+    $('#aiWho').style.opacity = tw(t, 2.3, 2.5);
+    style($('#aiMsg'), { o: tw(t, 2.3, 2.5), y: (1 - tw(t, 2.3, 2.6)) * 16 });
+    const thinking = t < 3.2;
+    $('#dots').style.display = thinking ? 'flex' : 'none';
+    $$('#dots span').forEach((d, i) => { d.style.transform = `translateY(${-Math.max(0, Math.sin(t * 9 - i * .9)) * 6}px)`; });
+    $('#answer').style.display = thinking ? 'none' : '';
+    $('#answer').style.opacity = tw(t, 3.2, 3.5);
+    $$('div', aiBars).forEach((d, i) => { d.style.transform = `scaleY(${tw(t, 3.5 + i * .08, 4 + i * .08, outBack)})`; });
+  });
+
+  // ---------- 9. Access (4.5s)
+  scene('s-access', 4.5, (t, root) => {
+    splitIntro(root, t);
+    $$('.role', root).forEach((r, i) => { const p = tw(t, .5 + i * .14, 1.1 + i * .14, outBack); style(r, { o: tw(t, .5 + i * .14, .8 + i * .14), s: lerp(.8, 1, p) }); });
+    $$('.log', root).forEach((l, i) => rise(l, t, 1.6 + i * .35, .45, 14));
+  });
+
+  // ---------- 10. Outro (4.5s)
+  scene('s-outro', 4.5, (t, root) => {
+    const pl = tw(t, .1, .9, outBack);
+    style($('#outroLogo'), { o: tw(t, .05, .4), s: lerp(.5, 1, pl) });
+    rise($('#outroWord'), t, .45);
+    rise($('#outroTag'), t, .8);
+    const cp = tw(t, 1.3, 1.9, outBack); style($('#cta'), { o: tw(t, 1.3, 1.6), s: lerp(.8, 1, cp) });
+  });
+
+  // Scenes overlap by FADE_IN so cross-fades never show the bare background for long.
+  let cursor = 0;
+  scenes.forEach((s, i) => { s.start = cursor; s.end = cursor + s.dur; cursor = s.end - (i < scenes.length - 1 ? FADE_IN : 0); });
+  const TOTAL = scenes[scenes.length - 1].end;
+
+  window.TOTAL = TOTAL;
+  window.SCENES = scenes.map((s) => ({ id: s.el.id, start: s.start, end: s.end }));
+  window.seek = (time) => {
+    const T = clamp(time, 0, TOTAL);
+    scenes.forEach((s, i) => {
+      const local = T - s.start;
+      const visible = T >= s.start && T <= s.end;
+      s.el.style.visibility = visible ? 'visible' : 'hidden';
+      if (!visible) return;
+      const fin = i === 0 ? 1 : tw(local, 0, FADE_IN, inOutCubic);
+      // The last scene fades back toward the intro background so the loop seam is soft.
+      const fout = 1 - tw(local, s.dur - FADE_OUT, s.dur, inOutCubic);
+      s.el.style.opacity = Math.min(fin, fout);
+      s.el.style.transform = `scale(${lerp(1.0, 1.02, clamp(local / s.dur))})`;
+      s.update(local, s.el);
+    });
+    // Background drift
+    $('#grid').style.transform = `translate(${(T * 6) % 64}px, ${(T * 3) % 64}px)`;
+    $('#glowA').style.transform = `translate(${Math.sin(T * .35) * 60}px, ${Math.cos(T * .3) * 40}px)`;
+    $('#glowB').style.transform = `translate(${Math.cos(T * .25) * 70}px, ${Math.sin(T * .4) * 40}px)`;
+    // Corner mark only during feature scenes
+    const first = scenes[1].start, last = scenes[scenes.length - 1].start;
+    $('#mark').style.opacity = tw(T, first + .2, first + .7) * (1 - tw(T, last, last + .4));
+    $('#progress').style.transform = `scaleX(${T / TOTAL})`;
+    return T;
+  };
+  window.ready = Promise.all([document.fonts.ready, ...$$('img').map((i) => i.decode().catch(() => { throw new Error('image failed: ' + i.src); }))]).then(() => { window.seek(0); return TOTAL; });
+})();
+</script>
+</body>
+</html>

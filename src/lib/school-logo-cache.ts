@@ -1,4 +1,5 @@
 import { normalizeAssetReference } from '../../shared/asset-reference.mjs';
+import { fetchAssetImage } from './asset-images';
 
 // Public school branding has a separate cache from private learner/profile photos.
 export const SCHOOL_LOGO_CACHE_NAME = 'edash-school-logos-v1';
@@ -84,8 +85,8 @@ export function cachedSchoolLogoSource(value: string): Promise<string | null> {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 6000);
     try {
-      const response = await fetch(url, { cache: 'default', credentials: 'omit', referrerPolicy: 'no-referrer', signal: controller.signal });
-      if (!response.ok) throw new Error('Logo download failed.');
+      // WebP first for local logos, then the original .png/.jpg (throws if none respond OK).
+      const response = await fetchAssetImage(url, { cache: 'default', credentials: 'omit', referrerPolicy: 'no-referrer', signal: controller.signal });
       const length = Number(response.headers.get('Content-Length'));
       if (length > MAX_IMAGE_BYTES) throw new Error('Logo is too large to cache.');
       const blob = await response.blob();

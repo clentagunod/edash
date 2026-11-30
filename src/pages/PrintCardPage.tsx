@@ -45,6 +45,7 @@ import { APP_CONFIG, appBrandAssetUrl } from '../lib/app-config';
 import { gradeLevelConfigKey } from '../lib/grading-config';
 import '../styles/components/student-card-template.css';
 import '../styles/pages/print-card.css';
+import { PrintStudioSkeletonRows, PrintStudioSkeletonSheet, PrintStudioSteps } from '../components/PrintStudioLoading';
 import { usePrintableSignature, type SignatureController } from '../components/PrintableSignature';
 
 const DEFAULT_MONTHS = ['Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar', 'Apr'];
@@ -548,7 +549,7 @@ function StudentCardReport({
       {side !== 'back' && <section className="sf9-card-side sf9-card-front">
         {signature?.render('front', signatureInteractive)}
         <header className="sf9-letterhead">
-          <img src="/assets/edash/deped-seal.png" alt="Department of Education seal" />
+          <img src="/assets/edash/built-ins/deped-seal.webp" alt="Department of Education seal" />
           <div className="sf9-letterhead-copy">
             <p>Republic of the Philippines</p>
             <p>Department of Education</p>
@@ -1242,7 +1243,7 @@ export default function PrintCardPage() {
   const schoolLogoUrl = appBrandAssetUrl(school?.logoUrl || APP_CONFIG.branding.schoolLogoUrl);
 
   return (
-    <main className="student-card-app" onKeyDown={(event) => {
+    <main className="student-card-app print-studio-enter" onKeyDown={(event) => {
       const target = event.target as HTMLElement;
       if (target.closest('input, textarea, select, [contenteditable="true"]')) return;
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
@@ -1344,7 +1345,7 @@ export default function PrintCardPage() {
             {templateUnavailable && <p className="student-card-alert student-card-alert--warning" role="status">Template is not available for now for {asText(selectedLearner?.gradeLevel)} because this level uses Letter Grade.</p>}
             {exportError && <p className="student-card-alert" role="alert">{exportError}</p>}
             <div className="student-card-learner-list" role="list" aria-label="Matching learners">
-              {loading ? <p className="student-card-list-state">Loading learners…</p> : filteredStudents.length ? filteredStudents.map((learner) => {
+              {loading ? <div className="print-studio-list-loading" role="status"><p className="student-card-list-state">Loading learners…</p><PrintStudioSkeletonRows count={5} /></div> : filteredStudents.length ? filteredStudents.map((learner) => {
                 const id = asText(learner.learnerId);
                 const unavailable = isLetterGradedLevel(learner.gradeLevel, gradeConfigurations);
                 const isPrintSelected = selectedPrintIds.includes(id);
@@ -1636,7 +1637,7 @@ export default function PrintCardPage() {
                   <section className="sf9-card-side sf9-card-front">
                   {signature.controller.render('front')}
                   <header className="sf9-letterhead">
-                    <img src="/assets/edash/deped-seal.png" alt="Department of Education seal" />
+                    <img src="/assets/edash/built-ins/deped-seal.webp" alt="Department of Education seal" />
                     <div className="sf9-letterhead-copy">
                       <p>Republic of the Philippines</p>
                       <p>Department of Education</p>
@@ -1766,7 +1767,7 @@ export default function PrintCardPage() {
                   </section>
                   </section>
                 </article>
-              ) : <div className="student-card-empty-preview">{loading ? 'Loading student records…' : 'Choose a learner from the list to preview the card.'}</div>}
+              ) : loading ? <div className="print-studio-preview-loading"><PrintStudioSteps step="records" /><p>Loading student records…</p><PrintStudioSkeletonSheet landscape /></div> : <div className="student-card-empty-preview">Choose a learner from the list to preview the card.</div>}
             </div>
           </div>
         </section>

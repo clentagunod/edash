@@ -293,7 +293,7 @@ describe('certificate template and tenant defaults', () => {
     expect(container.textContent).toContain('is officially enrolled in this School, Example Elementary School, Example Town');
     expect(container.textContent).toContain('Contact Number: 09123456789');
     expect(container.querySelector('.certificate-district')?.textContent).toBe('Example District');
-    expect([...container.querySelectorAll('.certificate-footer-logos img')].map((img) => img.getAttribute('src'))).toEqual(['/assets/edash/deped-logo.png', '/assets/edash/bagong-pilipinas.png', '/assets/edash/division-ddo.png', '/assets/edash/nb-district.png', '/assets/edash/edash.png']);
+    expect([...container.querySelectorAll('.certificate-footer-logos img')].map((img) => img.getAttribute('src'))).toEqual(['/assets/edash/built-ins/deped-logo.webp', '/assets/edash/built-ins/bagong-pilipinas.webp', '/assets/edash/built-ins/division-ddo.webp', '/assets/edash/built-ins/nb-district.webp', '/assets/edash/edash.png']);
     expect(html).not.toContain('128278200038');
     expect(html).not.toContain('LEOFIL');
     for (const kind of ['good-moral', 'enrollment'] as const) {
@@ -312,5 +312,34 @@ describe('certificate template and tenant defaults', () => {
     expect(certificateDate('2026-08-11')?.suffix).toBe('th');
     expect(certificateDate('2026-08-21')?.suffix).toBe('st');
     expect(printableWorkspaceHref('student-card', '2026-2027')).toBe('/pages/print-card?schoolYear=2026-2027');
+  });
+});
+
+describe('certificate studio loading', () => {
+  it('shows placeholder student rows while learner records load', async () => {
+    let finishLearners!: (rows: never) => void;
+    vi.mocked(fsGetLearners).mockImplementationOnce(() => new Promise((resolve) => { finishLearners = resolve as never; }) as never);
+    await act(async () => root.render(<PrintCertificatePage kind="enrollment" />));
+    const list = container.querySelector('.certificate-student-list')!;
+    expect(list.querySelector('[role="status"]')?.textContent).toContain('Loading student records');
+    expect(list.querySelectorAll('.print-skeleton-row')).toHaveLength(5);
+    await act(async () => finishLearners(students as never));
+    expect(list.querySelector('.print-skeleton-row')).toBeNull();
+    expect(button('Cruz, Alex')).toBeTruthy();
+  });
+
+  it('shows a placeholder sheet instead of an empty template until the template settings load', async () => {
+    let deliver!: Parameters<typeof fsSubscribeCertificatePreferences>[0];
+    vi.mocked(fsSubscribeCertificatePreferences).mockImplementationOnce((next) => { deliver = next; return vi.fn(); });
+    await act(async () => root.render(<PrintCertificatePage kind="enrollment" />));
+    const stage = container.querySelector('.certificate-preview-stage')!;
+    expect(stage.getAttribute('aria-busy')).toBe('true');
+    expect(stage.querySelector('.print-skeleton-sheet')).not.toBeNull();
+    expect(stage.querySelector('.certificate-sheet')).toBeNull();
+    expect(container.querySelector('.certificate-validation')).toBeNull();
+    act(() => deliver(normalizeCertificatePreferences()));
+    expect(stage.getAttribute('aria-busy')).toBe('false');
+    expect(stage.querySelector('.print-skeleton-sheet')).toBeNull();
+    expect(stage.querySelector('.certificate-sheet')).not.toBeNull();
   });
 });

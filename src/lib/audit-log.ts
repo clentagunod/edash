@@ -6,6 +6,7 @@ import { requireAuth } from './auth';
 import { APP_CONFIG } from './app-config';
 import { fsGetUsers } from './firestore-api';
 import { appPageHref, escapeHtml, renderProfileAvatar, renderShell } from './shell';
+import { tableLoadingRows } from "./loading-placeholders";
 
 export let auditRecords = [];
 const AUDIT_PAGE_SIZE = 10;
@@ -50,7 +51,7 @@ export async function loadAuditLog(page = currentPage) {
   const pageStatus = document.getElementById("auditPageStatus");
   if (previous) previous.disabled = true;
   if (next) next.disabled = true;
-  if (body) body.innerHTML = `<tr><td colspan="8" class="state-row">Loading audit entries…</td></tr>`;
+  if (body) body.innerHTML = tableLoadingRows(8, "Loading audit entries…");
   if (meta) meta.textContent = "Loading audit entries…";
   if (pageStatus) pageStatus.textContent = "Loading…";
   try {
