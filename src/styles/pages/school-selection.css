@@ -515,11 +515,11 @@
 .school-home .school-directory-state h3 { color: var(--brand-ink); font-size: var(--text-xl); }
 .school-directory-state p { max-width: var(--content-readable); color: var(--brand-ink-soft); }
 
-/* What the project name stands for: one quiet line under it. */
+/* What the project name stands for, shown in full under it (up to 160 characters). */
 .school-card-meaning {
-  display: -webkit-box; overflow: hidden; margin-top: calc(var(--space-1) * -1);
+  display: block; margin-top: calc(var(--space-1) * -1);
   color: var(--brand-ink-soft); font-size: var(--text-xs); font-style: italic; line-height: 1.35;
-  -webkit-box-orient: vertical; -webkit-line-clamp: 1;
+  overflow-wrap: anywhere;
 }
 
 /* Eight schools per page, oldest registration first. */

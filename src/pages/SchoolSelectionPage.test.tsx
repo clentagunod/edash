@@ -129,12 +129,48 @@ describe('school directory homepage', () => {
       expect(host.querySelector('.school-directory-pagination')).toBeNull();
     });
 
+    const hover = async (element: Element) => act(async () => { element.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); });
+    const unhover = async (element: Element) => act(async () => { element.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body })); });
+    const tooltip = () => document.querySelector<HTMLElement>('.school-badge-tip');
+
+    it('renders the badge tooltip outside the card, so the card cannot clip it', async () => {
+      mocks.directory.mockResolvedValue([{ ...directory()[0], badges: ['pioneer'] }]);
+      await render();
+      expect(tooltip()).toBeNull();
+      await hover(card('san-roque').querySelector('.school-badge')!);
+      expect(tooltip()?.textContent).toContain('Among the first schools to use E-Dash.');
+      expect(card('san-roque').contains(tooltip())).toBe(false);
+      await unhover(card('san-roque').querySelector('.school-badge')!);
+      expect(tooltip()).toBeNull();
+    });
+
+    it.each([
+      ['left of the badge when there is room', 900, 'left', '688px', '84px'],
+      ['right of the badge near the left edge of the screen', 100, 'right', '144px', '84px'],
+      // On a 320px-wide phone, a 200px tooltip fits on neither side of a badge at x = 150.
+      ['below the badge when neither side has room', 150, 'bottom', '66px', '144px'],
+    ])('places the tooltip %s', async (_case, badgeLeft, side, left, top) => {
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(200);
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(64);
+      if (side === 'bottom') vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(320);
+      mocks.directory.mockResolvedValue([{ ...directory()[0], badges: ['pioneer'] }]);
+      await render();
+      const medal = card('san-roque').querySelector<HTMLElement>('.school-badge')!;
+      vi.spyOn(medal, 'getBoundingClientRect').mockReturnValue({ left: badgeLeft, right: badgeLeft + 32, top: 100, bottom: 132, width: 32, height: 32, x: badgeLeft, y: 100, toJSON: () => ({}) } as DOMRect);
+      await hover(medal);
+      expect(tooltip()!.dataset.side).toBe(side);
+      expect(tooltip()!.style.left).toBe(left);
+      expect(tooltip()!.style.top).toBe(top);
+      expect(tooltip()!.classList.contains('is-placed')).toBe(true);
+    });
+
     it('shows a school’s badges with their meanings on hover and for screen readers', async () => {
       mocks.directory.mockResolvedValue([{ ...directory()[0], badges: ['top-performer', 'newcomer', 'unknown-badge'] }, ...directory().slice(1)]);
       await render();
       const medals = [...card('san-roque').querySelectorAll<HTMLElement>('.school-badge')];
       expect(medals.map(medal => medal.dataset.badge)).toEqual(['newcomer', 'top-performer']);
-      expect(medals[0].querySelector('.school-badge-tip')?.textContent).toContain('The newest school to join E-Dash.');
+      await hover(medals[0]);
+      expect(tooltip()?.textContent).toContain('The newest school to join E-Dash.');
       const description = document.getElementById(card('san-roque').getAttribute('aria-describedby')!)!;
       expect(description.textContent).toContain('Top Performer');
       expect(card('san-roque').contains(description)).toBe(false);
@@ -148,7 +184,9 @@ describe('school directory homepage', () => {
       const slots = card('san-roque').querySelectorAll('.school-badge');
       expect(slots).toHaveLength(3);
       expect(card('san-roque').querySelector('.school-badge--more')?.textContent).toContain('+3');
-      expect(card('san-roque').querySelector('.school-badge--more .school-badge-tip')?.textContent).toContain('First ES');
+      await hover(card('san-roque').querySelector('.school-badge--more')!);
+      expect(tooltip()?.textContent).toContain('First ES');
+      expect(tooltip()?.textContent).toContain('Verified');
     });
 
     it('on touch screens, tapping a badge shows its meaning instead of opening the school', async () => {
@@ -158,6 +196,7 @@ describe('school directory homepage', () => {
       const medal = card('san-roque').querySelector<HTMLElement>('.school-badge')!;
       await act(async () => medal.click());
       expect(medal.classList.contains('is-open')).toBe(true);
+      expect(tooltip()?.textContent).toContain('The newest school to join E-Dash.');
       expect(mocks.store).not.toHaveBeenCalled();
       expect(mocks.signOut).not.toHaveBeenCalled();
     });
@@ -289,6 +328,29 @@ describe('school directory homepage', () => {
       expect((form().elements.namedItem('email') as HTMLInputElement).value).toBe(request.email);
       expect(host.querySelector<HTMLButtonElement>('#schoolRegistrationSubmit')?.disabled).toBe(false);
     });
+  });
+
+  it('clears "Opening…" when the browser restores the directory with Back after sign-in opened', async () => {
+    mocks.stored.mockReturnValue(directory()[0]); mocks.same.mockReturnValue(true);
+    await render();
+    await act(async () => card('san-roque').click());
+    expect(card('san-roque').textContent).toContain('Opening…');
+    expect(card('city-shs').disabled).toBe(true);
+    // Back/forward cache: the page returns with its previous React state.
+    await act(async () => { window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true })); });
+    expect(card('san-roque').textContent).not.toContain('Opening…');
+    expect(card('san-roque').textContent).toContain('Sign in');
+    expect(card('city-shs').disabled).toBe(false);
+    await act(async () => card('city-shs').click());
+    expect(mocks.store).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'city-shs' }));
+  });
+
+  it('keeps "Opening…" on a normal page show that is not a back/forward restore', async () => {
+    mocks.stored.mockReturnValue(directory()[0]); mocks.same.mockReturnValue(true);
+    await render();
+    await act(async () => card('san-roque').click());
+    await act(async () => { window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: false })); });
+    expect(card('san-roque').textContent).toContain('Opening…');
   });
 
   it('reopens the same school without signing out', async () => {

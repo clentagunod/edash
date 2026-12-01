@@ -27,12 +27,16 @@ export function configuredExtraValue(field: LearnerFieldDefinition, value: unkno
   return text;
 }
 
-/** Preserve unknown memberships; allow deselecting inactive configured tags. */
+/**
+ * Only active school programs have a checkbox in Edit Learner, so only their
+ * tags follow the selection. Tags of inactive or removed programs have no
+ * checkbox and are kept as saved; they must never be dropped by an edit.
+ */
 export function mergeProgramTags(original: unknown, definitions: ProgramDefinition[], selected: string[]): string[] {
-  const configured = new Set(definitions.filter(program => !program.legacyField).map(program => program.id));
+  const editable = new Set(definitions.filter(program => program.active && !program.legacyField).map(program => program.id));
   return [...new Set([
-    ...(Array.isArray(original) ? original.filter(id => typeof id === 'string' && !configured.has(id)) : []),
-    ...selected.filter(id => configured.has(id)),
+    ...(Array.isArray(original) ? original.filter(id => typeof id === 'string' && !editable.has(id)) : []),
+    ...selected.filter(id => editable.has(id)),
   ])];
 }
 

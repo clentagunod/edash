@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { schoolBadges, type SchoolBadgeDefinition } from '../../shared/school-badges.mjs';
 import '../styles/components/school-badges.css';
 
@@ -83,6 +84,8 @@ export function SchoolBadgeMedal({ id, className = '' }: { id: string; className
 }
 
 const MAX_VISIBLE = 3;
+const TIP_GAP = 12;
+const VIEWPORT_MARGIN = 8;
 const canHover = () => typeof window === 'undefined' || !window.matchMedia || window.matchMedia('(hover: hover)').matches;
 
 /**
@@ -95,38 +98,90 @@ export function SchoolBadgeDescription({ badges, id }: { badges: unknown; id: st
   return <span id={id} className="visually-hidden">{`Badges: ${list.map(badge => `${badge.label}. ${badge.description}`).join(' ')}`}</span>;
 }
 
+type TipSide = 'left' | 'right' | 'bottom';
+interface TipPlacement { x: number; y: number; side: TipSide; arrow: number }
+const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, Math.max(min, max)));
+
+/**
+ * The card clips its own overflow, so the tooltip is drawn on document.body and
+ * positioned against the badge: to its left when there is room, otherwise to
+ * its right, otherwise below, always kept inside the viewport.
+ */
+function BadgeTooltip({ items, anchor }: { items: readonly SchoolBadgeDefinition[]; anchor: HTMLElement }) {
+  const tip = useRef<HTMLDivElement>(null);
+  const [placement, setPlacement] = useState<TipPlacement | null>(null);
+  useLayoutEffect(() => {
+    if (!tip.current) return;
+    const badge = anchor.getBoundingClientRect();
+    const width = tip.current.offsetWidth, height = tip.current.offsetHeight;
+    const viewportWidth = window.innerWidth, viewportHeight = window.innerHeight;
+    let side: TipSide = 'left';
+    let x = badge.left - TIP_GAP - width;
+    let y = badge.top + badge.height / 2 - height / 2;
+    if (x < VIEWPORT_MARGIN) { side = 'right'; x = badge.right + TIP_GAP; }
+    if (side === 'right' && x + width > viewportWidth - VIEWPORT_MARGIN) {
+      side = 'bottom'; x = badge.left + badge.width / 2 - width / 2; y = badge.bottom + TIP_GAP;
+    }
+    x = clamp(x, VIEWPORT_MARGIN, viewportWidth - width - VIEWPORT_MARGIN);
+    y = clamp(y, VIEWPORT_MARGIN, viewportHeight - height - VIEWPORT_MARGIN);
+    // The arrow keeps pointing at the badge even when the box is shifted to fit.
+    const arrow = side === 'bottom' ? badge.left + badge.width / 2 - x : badge.top + badge.height / 2 - y;
+    setPlacement({ x, y, side, arrow });
+  }, [anchor, items]);
+  return createPortal(<div ref={tip} className={`school-badge-tip${placement ? ' is-placed' : ''}`} data-side={placement?.side || 'left'} aria-hidden="true"
+    style={{ left: placement?.x ?? 0, top: placement?.y ?? 0, '--school-badge-tip-arrow': `${placement?.arrow ?? 0}px` } as CSSProperties}>
+    {items.map(item => <span key={item.id}><strong>{item.label}</strong>{item.description}</span>)}
+  </div>, document.body);
+}
+
 /**
  * Badges on a school card. The card is a button, so the badges are decorative
  * and not separately focusable; SchoolBadgeDescription carries their meaning.
- * On touch screens, tapping a badge shows its meaning instead of opening the school.
+ * Hovering shows a badge's meaning. On touch screens, tapping a badge shows it
+ * instead of opening the school.
  */
 export function SchoolCardBadges({ badges }: { badges: unknown }) {
   const list = schoolBadges(badges);
-  const [open, setOpen] = useState('');
+  const [active, setActive] = useState<{ key: string; anchor: HTMLElement; pinned: boolean } | null>(null);
   const rail = useRef<HTMLSpanElement>(null);
   useEffect(() => {
-    if (!open) return;
-    const close = (event: PointerEvent) => { if (!rail.current?.contains(event.target as Node)) setOpen(''); };
-    document.addEventListener('pointerdown', close);
-    return () => document.removeEventListener('pointerdown', close);
-  }, [open]);
+    if (!active) return;
+    // A fixed tooltip would drift from its badge, so close it on scroll or resize.
+    const dismiss = () => setActive(null);
+    const outside = (event: PointerEvent) => { if (!rail.current?.contains(event.target as Node)) setActive(null); };
+    window.addEventListener('scroll', dismiss, true);
+    window.addEventListener('resize', dismiss);
+    document.addEventListener('pointerdown', outside);
+    return () => {
+      window.removeEventListener('scroll', dismiss, true);
+      window.removeEventListener('resize', dismiss);
+      document.removeEventListener('pointerdown', outside);
+    };
+  }, [active]);
   if (!list.length) return null;
   const visible = list.length > MAX_VISIBLE ? list.slice(0, MAX_VISIBLE - 1) : list;
   const hidden = list.slice(visible.length);
-  const toggle = (id: string) => (event: MouseEvent) => {
-    if (canHover()) return; // A click opens the school; hovering already shows the meaning.
-    event.preventDefault(); event.stopPropagation();
-    setOpen(current => current === id ? '' : id);
-  };
-  const tip = (items: readonly SchoolBadgeDefinition[]) => <span className="school-badge-tip" aria-hidden="true">
-    {items.map(item => <span key={item.id}><strong>{item.label}</strong>{item.description}</span>)}
-  </span>;
+  const itemsFor = (key: string) => key === 'more' ? hidden : list.filter(badge => badge.id === key);
+  const handlers = (key: string) => ({
+    onMouseEnter: (event: MouseEvent<HTMLSpanElement>) => {
+      const anchor = event.currentTarget;
+      setActive(current => current?.pinned ? current : { key, anchor, pinned: false });
+    },
+    onMouseLeave: () => setActive(current => current?.pinned ? current : null),
+    onClick: (event: MouseEvent<HTMLSpanElement>) => {
+      if (canHover()) return; // A click opens the school; hovering already shows the meaning.
+      event.preventDefault(); event.stopPropagation();
+      const anchor = event.currentTarget;
+      setActive(current => current?.key === key && current.pinned ? null : { key, anchor, pinned: true });
+    },
+  });
   return <span ref={rail} className="school-card-medals" aria-hidden="true">
-    {visible.map(badge => <span key={badge.id} className={`school-badge${open === badge.id ? ' is-open' : ''}`} data-badge={badge.id} onClick={toggle(badge.id)}>
-      <SchoolBadgeMedal id={badge.id} />{tip([badge])}
+    {visible.map(badge => <span key={badge.id} className={`school-badge${active?.key === badge.id ? ' is-open' : ''}`} data-badge={badge.id} {...handlers(badge.id)}>
+      <SchoolBadgeMedal id={badge.id} />
     </span>)}
-    {!!hidden.length && <span className={`school-badge school-badge--more${open === 'more' ? ' is-open' : ''}`} onClick={toggle('more')}>
-      <span className="school-badge-more-count">+{hidden.length}</span>{tip(hidden)}
+    {!!hidden.length && <span className={`school-badge school-badge--more${active?.key === 'more' ? ' is-open' : ''}`} {...handlers('more')}>
+      <span className="school-badge-more-count">+{hidden.length}</span>
     </span>}
+    {active && <BadgeTooltip items={itemsFor(active.key)} anchor={active.anchor} />}
   </span>;
 }
