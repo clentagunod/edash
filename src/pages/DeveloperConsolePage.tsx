@@ -5,6 +5,8 @@ import { isDeveloper } from '../lib/app-config';
 import { auth } from '../lib/firebase';
 import { getStoredSchool } from '../lib/school-registry';
 import { normalizeSchoolType, SCHOOL_TYPES, SCHOOL_TYPE_LABELS } from '../../shared/school-type.mjs';
+import { normalizeSchoolBadges, SCHOOL_BADGES } from '../../shared/school-badges.mjs';
+import { SchoolBadgeMedal } from '../components/SchoolBadges';
 import { appPageHref, renderShell } from '../lib/shell';
 import {
   developerConsoleListSchools, developerConsoleListUsers, developerConsoleSetDeveloperRole,
@@ -154,11 +156,13 @@ export function DeveloperConsoleWorkspace() {
   </>;
 }
 
-interface FieldDefinition { path: string; label: string; type?: 'email' | 'url' | 'tel'; required?: boolean; hint?: string; pattern?: string; }
+interface FieldDefinition { path: string; label: string; type?: 'email' | 'url' | 'tel'; required?: boolean; hint?: string; pattern?: string; maxLength?: number; }
 const fieldSections: { title: string; description: string; fields: FieldDefinition[] }[] = [
   { title: 'School identity', description: 'School names and the workspace identity shown throughout E-Dash.', fields: [
     { path: 'name', label: 'School name', required: true }, { path: 'nickname', label: 'Short name', required: true },
-    { path: 'projectName', label: 'Workspace name' }, { path: 'tagline', label: 'Tagline' },
+    { path: 'projectName', label: 'Workspace name' },
+    { path: 'projectNameMeaning', label: 'Workspace name meaning', maxLength: 160, hint: 'What the workspace name stands for. Shown below it on sign-in and on the school card.' },
+    { path: 'tagline', label: 'Tagline' },
   ] },
   { title: 'School details', description: 'Official school identification, location, and contact information.', fields: [
     { path: 'schoolInfo.id', label: 'Official school ID', hint: 'Preserves leading zeros.' },
@@ -212,6 +216,14 @@ function SchoolInformationEditor({ school, onDirty, onBusy, onSaved }: {
     setDraft(current => field ? { ...current, [group]: { ...(current[group] as Record<string, unknown> || {}), [field]: value } } : { ...current, [group]: value });
     setError(''); setStatus('');
   }
+  const badgeIds = new Set(normalizeSchoolBadges(draft.badges));
+  function toggleBadge(id: string, checked: boolean) {
+    setDraft(current => {
+      const ids = normalizeSchoolBadges(current.badges);
+      return { ...current, badges: normalizeSchoolBadges(checked ? [...ids, id] : ids.filter(value => value !== id)) };
+    });
+    setError(''); setStatus('');
+  }
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!dirty || busyRef.current) return;
@@ -241,13 +253,23 @@ function SchoolInformationEditor({ school, onDirty, onBusy, onSaved }: {
         </select><small>Determines the grade levels and default curriculum for this school.</small></label>
         <label className="developer-check"><input type="checkbox" checked={draft.enabled} onChange={event => updateField('enabled', event.target.checked)} /><span><strong>School enabled</strong><small>Allow this school to appear in school selection.</small></span></label>
         <label className="developer-check"><input type="checkbox" checked={draft.canUseEduAI === true} onChange={event => updateField('canUseEduAI', event.target.checked)} /><span><strong>Enable EduAI</strong><small>Make EduAI available to this school.</small></span></label>
+        <label className="developer-field"><span>Registration date</span><input name="registeredAt" type="date" value={typeof draft.registeredAt === 'string' ? draft.registeredAt : ''} onChange={event => updateField('registeredAt', event.target.value)} /><small>School selection lists schools from the oldest registration to the newest. Schools without a date appear last.</small></label>
       </div>
+    </fieldset>
+    <fieldset className="panel developer-fieldset" disabled={busy}>
+      <legend>Badges</legend>
+      <p className="developer-section-description">Badges appear on this school’s card in school selection. Visitors hover or tap a badge to read what it means.</p>
+      <div className="developer-badge-grid">{SCHOOL_BADGES.map(badge => <label className="developer-badge-option" key={badge.id}>
+        <input type="checkbox" name="badges" value={badge.id} checked={badgeIds.has(badge.id)} onChange={event => toggleBadge(badge.id, event.target.checked)} />
+        <SchoolBadgeMedal id={badge.id} />
+        <span><strong>{badge.label}</strong><small>{badge.description}</small></span>
+      </label>)}</div>
     </fieldset>
     {fieldSections.map(section => <fieldset key={section.title} className="panel developer-fieldset" disabled={busy}>
       <legend>{section.title}</legend><p className="developer-section-description">{section.description}</p>
       <div className="developer-field-grid">{section.fields.map(field => <label className="developer-field" key={field.path}>
         <span>{field.label}{field.required && <span aria-hidden="true"> *</span>}</span>
-        <input name={field.path} type={field.type || 'text'} value={readField(draft, field.path)} required={field.required} pattern={field.pattern || (field.type === 'url' ? 'https://.*' : undefined)} maxLength={field.path === 'schoolInfo.fbPage' ? undefined : field.type === 'url' || field.path.endsWith('Url') ? 2048 : 500} onChange={event => updateField(field.path, event.target.value)} autoComplete="off" spellCheck={false} />
+        <input name={field.path} type={field.type || 'text'} value={readField(draft, field.path)} required={field.required} pattern={field.pattern || (field.type === 'url' ? 'https://.*' : undefined)} maxLength={field.maxLength ?? (field.path === 'schoolInfo.fbPage' ? undefined : field.type === 'url' || field.path.endsWith('Url') ? 2048 : 500)} onChange={event => updateField(field.path, event.target.value)} autoComplete="off" spellCheck={false} />
         {field.hint && <small>{field.hint}</small>}
       </label>)}</div>
     </fieldset>)}

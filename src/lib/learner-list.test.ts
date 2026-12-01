@@ -113,6 +113,13 @@ describe('school-configured learner fields and programs', () => {
     expect(() => collectExtraFieldValues()).toThrow('Reopen');
     expect(() => collectConfiguredProgramTags()).toThrow('Reopen');
   });
+  it('keeps an active built-in program tag editable, including for learners moved to a succeeding year', () => {
+    LL.programDefinitions = [{ id: '4ps', label: '4Ps', active: true, legacyField: 'is4Ps' }];
+    renderConfiguredProgramInputs({ is4Ps: true, progressionType: 'promotion', progressionSourceSchoolYear: '2025-2026' });
+    const input = document.querySelector<HTMLInputElement>('#f_is4Ps')!;
+    expect(input.disabled).toBe(false);
+    expect(input.closest('label')?.hidden).toBe(false);
+  });
   it('adds custom tag controls and filters while preserving inactive memberships', () => {
     LL.programDefinitions = [
       { id: '4ps', label: '4Ps', active: false, legacyField: 'is4Ps' },

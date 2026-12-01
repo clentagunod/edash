@@ -85,6 +85,20 @@
   letter-spacing: 0.02em;
 }
 
+/* What the workspace name stands for, set at registration. */
+.login-brand-text .meaning {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  max-width: 36ch;
+  margin-top: 2px;
+  color: rgba(227, 236, 255, 0.82);
+  font-size: var(--text-xs);
+  line-height: 1.35;
+}
+.login-brand-text .meaning[hidden] { display: none; }
+
 .login-headline {
   position: relative;
   z-index: 1;

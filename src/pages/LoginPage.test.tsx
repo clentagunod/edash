@@ -133,6 +133,31 @@ describe('LoginPage school accent', () => {
     expect(container.querySelector('#loginSchoolName')?.textContent).toBe(loginSchool.name);
   });
 
+  it('shows the workspace name meaning as text below the workspace name', async () => {
+    loginSchool.projectName = 'E-Dash';
+    loginSchool.projectNameMeaning = '  Electronic <Data> and Analytics Dashboard ';
+    await act(async () => root.render(createElement(LoginPage)));
+
+    const meaning = container.querySelector<HTMLElement>('#loginProjectMeaning')!;
+    expect(meaning.hidden).toBe(false);
+    expect(meaning.textContent).toBe('Electronic <Data> and Analytics Dashboard');
+    expect(meaning.children).toHaveLength(0);
+    expect(container.querySelector('#loginProjectName')?.nextElementSibling).toBe(meaning);
+  });
+
+  it.each([
+    ['there is no workspace name to describe', '', 'Electronic Data and Analytics Dashboard'],
+    ['the meaning is blank', 'E-Dash', '   '],
+    ['the meaning is absent', 'E-Dash', undefined],
+  ])('hides the meaning when %s', async (_case, projectName, projectNameMeaning) => {
+    loginSchool.projectName = projectName;
+    loginSchool.projectNameMeaning = projectNameMeaning;
+    await act(async () => root.render(createElement(LoginPage)));
+    const meaning = container.querySelector<HTMLElement>('#loginProjectMeaning')!;
+    expect(meaning.hidden).toBe(true);
+    expect(meaning.textContent).toBe('');
+  });
+
   it.each([undefined, '', '   '])('uses the school nickname when projectName is %s', async (projectName) => {
     loginSchool.projectName = projectName;
     await act(async () => root.render(createElement(LoginPage)));

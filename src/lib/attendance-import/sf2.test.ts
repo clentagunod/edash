@@ -178,6 +178,27 @@ describe('SF2 Excel reading and validation', () => {
     expect(report.rows).toHaveLength(2);
   });
 
+  it('ignores day headings below a blank Section field', () => {
+    const sheet = fixture(); sheet.rows[6][31] = ''; sheet.rows[10][28] = 'W';
+    const report = scanSf2Sheet(sheet, options);
+    expect(report.detectedSection).toBeUndefined();
+    expect(report.errors).toEqual([]);
+  });
+
+  it('summarizes the repeated #REF! cells of an unfilled template in one message and names the template', () => {
+    const sheet = fixture();
+    for (let r = 12; r <= 18; r++) sheet.rows[r] = [r - 11];
+    const parsed = readSf2Workbook(workbook(sheet, worksheet => {
+      for (let row = 13; row <= 17; row++) for (const column of ['B', 'AF', 'AG']) worksheet[`${column}${row}`] = { t: 'e', v: 0x17 };
+    }));
+    const report = scanSf2Sheet(parsed.sheets[0], options);
+    expect(report.rows).toEqual([]);
+    expect(report.errors).toEqual([
+      'Rows 13–17: 15 cells in the learner name (B), ABSENT (AF) and PRESENT (AG) columns show the spreadsheet error #REF!. Correct the workbook before importing.',
+      'No learner names were found below the SF2 table header. This worksheet looks like a blank SF2 template. Choose the worksheet for the month you are importing.',
+    ]);
+  });
+
   it('rejects non-Excel files and bounds bytes, worksheet dimensions and worksheet count', () => {
     expect(() => readSf2Workbook(new ArrayBuffer(0))).toThrow('empty');
     expect(() => readSf2Workbook(new ArrayBuffer(10 * 1024 * 1024 + 1))).toThrow('10 MB');

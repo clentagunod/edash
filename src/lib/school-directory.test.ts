@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RegisteredSchool } from './school-registry';
-import { filterSchoolDirectory, schoolLevels, schoolProjectName, schoolTypeBadge, searchSchools } from './school-directory';
+import { directoryPageNumbers, filterSchoolDirectory, schoolLevels, schoolProjectName, schoolTypeBadge, searchSchools } from './school-directory';
 
 // No shared test factories exist in this repository; this local factory builds a minimal valid registration.
 function school(id: string, name: string, schoolType: string | undefined, extra: Partial<RegisteredSchool> = {}): RegisteredSchool {
@@ -53,6 +53,45 @@ describe('filterSchoolDirectory', () => {
     expect(filterSchoolDirectory([...directory(), disabled], '', 'all').schools.map(item => item.name)).toEqual([
       'Abuyog Elementary School', 'Bulan National High School', 'City Senior High School', 'San Roque Elementary School',
     ]);
+  });
+
+  it('lists schools from the oldest registration to the newest', () => {
+    const schools = [
+      school('mavfnhs', 'Mavfnhs', 'JHS_SHS', { registeredAt: '2026-11-20' }),
+      school('panag', 'Panag ES', 'ES', { registeredAt: '2025-08-04' }),
+      school('san-roque', 'San Roque ES', 'ES', { registeredAt: '2024-06-03' }),
+      school('inopawan', 'Inopawan ES', 'ES', { registeredAt: '2026-01-15' }),
+      school('mapaso', 'Mapaso ES', 'ES', { registeredAt: '2025-02-10' }),
+    ];
+    expect(filterSchoolDirectory(schools, '', 'all').schools.map(item => item.id))
+      .toEqual(['san-roque', 'mapaso', 'panag', 'inopawan', 'mavfnhs']);
+  });
+
+  it('places undated schools after dated ones, alphabetically, and breaks date ties by name', () => {
+    const schools = [
+      school('zeta', 'Zeta ES', 'ES'),
+      school('beta', 'Beta ES', 'ES', { registeredAt: '2025-01-01' }),
+      school('alpha', 'Alpha ES', 'ES', { registeredAt: '2025-01-01' }),
+      school('gamma', 'Gamma ES', 'ES', { registeredAt: 'not a date' }),
+      school('old', 'Old ES', 'ES', { registeredAt: '2024-01-01' }),
+    ];
+    expect(filterSchoolDirectory(schools, '', 'all').schools.map(item => item.id)).toEqual(['old', 'alpha', 'beta', 'gamma', 'zeta']);
+  });
+
+  it('keeps the closest name match first when searching, then registration order', () => {
+    const schools = [
+      school('new-sr', 'San Roque ES', 'ES', { registeredAt: '2026-01-01' }),
+      school('old-other', 'Old School', 'ES', { registeredAt: '2020-01-01', schoolInfo: { region: '', divisionOffice: '', district: 'San Roque' } }),
+    ];
+    expect(searchSchools(schools, 'san roque').map(item => item.id)).toEqual(['new-sr', 'old-other']);
+  });
+
+  it('numbers every page when there are few, and windows long page lists with gaps', () => {
+    expect(directoryPageNumbers(1, 3)).toEqual([1, 2, 3]);
+    expect(directoryPageNumbers(5, 7)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(directoryPageNumbers(1, 12)).toEqual([1, 2, 'gap', 12]);
+    expect(directoryPageNumbers(6, 12)).toEqual([1, 'gap', 5, 6, 7, 'gap', 12]);
+    expect(directoryPageNumbers(12, 12)).toEqual([1, 'gap', 11, 12]);
   });
 
   it('recounts every filter from the search results', () => {

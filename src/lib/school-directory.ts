@@ -1,4 +1,5 @@
 import { normalizeSchoolType, type SchoolType } from '../../shared/school-type.mjs';
+import { isRegistrationDate } from '../../shared/school-badges.mjs';
 import type { RegisteredSchool } from './school-registry';
 
 /** Public directory filters group schools by the levels they offer, so one school may match several. */
@@ -62,7 +63,33 @@ function byName(left: RegisteredSchool, right: RegisteredSchool): number {
   return left.name.localeCompare(right.name, undefined, { sensitivity: 'base', numeric: true });
 }
 
-/** Enabled schools matching every query word, with exact and prefix school or project name matches first, then A–Z. */
+/** The trimmed meaning of a school's project name, or '' when none is set. */
+export function schoolProjectNameMeaning(school: Pick<RegisteredSchool, 'projectNameMeaning'>): string {
+  return typeof school.projectNameMeaning === 'string' ? school.projectNameMeaning.trim() : '';
+}
+
+/**
+ * Page buttons for the directory: every page when there are few, otherwise the
+ * first, last and the pages around the current one, with gaps between.
+ */
+export function directoryPageNumbers(current: number, count: number): (number | 'gap')[] {
+  if (count <= 7) return Array.from({ length: count }, (_, index) => index + 1);
+  const pages = [...new Set([1, count, current - 1, current, current + 1])].filter(page => page >= 1 && page <= count).sort((a, b) => a - b);
+  return pages.flatMap((page, index) => index && page - pages[index - 1] > 1 ? ['gap' as const, page] : [page]);
+}
+
+/**
+ * Oldest registration first. Schools without a valid registration date follow
+ * every dated school, A–Z, until a Developer sets their date.
+ */
+export function compareSchoolsByRegistration(left: RegisteredSchool, right: RegisteredSchool): number {
+  const leftDate = isRegistrationDate(left.registeredAt) ? left.registeredAt : '';
+  const rightDate = isRegistrationDate(right.registeredAt) ? right.registeredAt : '';
+  if (leftDate !== rightDate) return !leftDate ? 1 : !rightDate ? -1 : leftDate < rightDate ? -1 : 1;
+  return byName(left, right);
+}
+
+/** Enabled schools matching every query word, with exact and prefix school or project name matches first, then oldest registration first. */
 export function searchSchools(schools: readonly RegisteredSchool[], query: string): RegisteredSchool[] {
   const search = normalizeSearchText(query);
   const words = search.split(/\s+/).filter(Boolean);
@@ -74,7 +101,7 @@ export function searchSchools(schools: readonly RegisteredSchool[], query: strin
   return schools
     .filter(school => school.enabled === true)
     .filter(school => { const text = searchableText(school); return words.every(word => text.includes(word)); })
-    .sort((left, right) => rank(left) - rank(right) || byName(left, right));
+    .sort((left, right) => rank(left) - rank(right) || compareSchoolsByRegistration(left, right));
 }
 
 export interface SchoolDirectoryResult {

@@ -187,3 +187,36 @@ describe("school registration schema", () => {
     expect(document.customTags).toEqual(["new"]);
   });
 });
+
+describe("workspace name meaning, registration date and badges", () => {
+  it("trims the workspace name meaning and rejects one over 160 characters", () => {
+    expect(validateRegistration({ ...validRegistration, projectNameMeaning: "  Electronic Data and Analytics Dashboard " }).projectNameMeaning)
+      .toBe("Electronic Data and Analytics Dashboard");
+    expect(() => validateRegistration({ ...validRegistration, projectNameMeaning: "x".repeat(161) })).toThrow("projectNameMeaning");
+  });
+
+  it("dates a brand-new school with today's Philippine date", () => {
+    const document = buildSchoolDocument(validateRegistration(validRegistration), {}, "server-time", new Date("2026-12-01T17:30:00Z"));
+    expect(document.registeredAt).toBe("2026-12-02");
+  });
+
+  it("never re-dates an existing school, even one that has no date yet", () => {
+    const registration = validateRegistration(validRegistration);
+    expect(buildSchoolDocument(registration, { name: "Old", registeredAt: "2024-06-03" }, "server-time").registeredAt).toBe("2024-06-03");
+    expect(buildSchoolDocument(registration, { name: "Old" }, "server-time")).not.toHaveProperty("registeredAt");
+  });
+
+  it("accepts a supplied registration date and rejects impossible dates", () => {
+    expect(validateRegistration({ ...validRegistration, registeredAt: "2024-06-03" }).registeredAt).toBe("2024-06-03");
+    for (const registeredAt of ["2024-02-30", "06/03/2024", "2024-6-3", 20240603]) {
+      expect(() => validateRegistration({ ...validRegistration, registeredAt })).toThrow("registeredAt");
+    }
+  });
+
+  it("accepts known badges in catalog order and rejects unknown or duplicate badges", () => {
+    expect(validateRegistration({ ...validRegistration, badges: ["top-performer", "newcomer"] }).badges).toEqual(["newcomer", "top-performer"]);
+    expect(() => validateRegistration({ ...validRegistration, badges: ["gold-star"] })).toThrow("known badge IDs");
+    expect(() => validateRegistration({ ...validRegistration, badges: ["newcomer", "newcomer"] })).toThrow("known badge IDs");
+    expect(() => validateRegistration({ ...validRegistration, badges: "newcomer" })).toThrow("known badge IDs");
+  });
+});

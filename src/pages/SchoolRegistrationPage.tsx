@@ -242,6 +242,9 @@ export default function SchoolRegistrationPage() {
                 </select>
               </div>
               <Field name="projectName" label="Workspace name" maxLength={120} hint="Shown beside your logo. Optional." />
+              <Field name="projectNameMeaning" label="Workspace name meaning" maxLength={160} wide
+                placeholder="Electronic Data and Analytics Dashboard"
+                hint="Optional. What your workspace name stands for or describes. Shown below it on your sign-in page." />
               <Field name="tagline" label="Tagline" maxLength={240} />
               <Field name="motto" label="Motto" maxLength={240} />
               <RegistrationColorField name="colorGradientTag" label="Brand color" schoolName={invitation.schoolName} defaultValue="#176b5b" />

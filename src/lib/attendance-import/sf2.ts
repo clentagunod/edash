@@ -1,6 +1,8 @@
 import * as XLSX from 'xlsx';
 import { attendanceTotal, isAttendanceCount } from '../attendance';
-import { normalizeCurriculumGrade } from '../curriculum-subjects';
+// Runs inside a Web Worker: import only pure modules. curriculum-subjects pulls
+// in app-config, which reads window/localStorage at load and crashes the worker.
+import { normalizeCurriculumGrade } from '../curriculum-catalog';
 import { formatProfileLearnerName } from '../learner-sorting';
 import { normalizeNameSuffix, normalizeStudentName } from '../student-import/names';
 
@@ -13,7 +15,8 @@ export const SF2_MONTHS = [
 export interface Sf2Sheet {
   name: string;
   rows: unknown[][];
-  errors?: { row: number; column: number; message: string }[];
+  /** Cell problems; `kind` and `code` let repeated issues be summarized together. */
+  errors?: { row: number; column: number; message: string; kind?: 'error' | 'uncalculated'; code?: string }[];
 }
 export interface Sf2Row {
   rowNumber: number; sourceName: string; learnerId?: string;
@@ -69,9 +72,12 @@ export function readSf2Workbook(buffer: ArrayBuffer): { sheets: Sf2Sheet[] } {
       const cell = sheet[address] as XLSX.CellObject;
       if (cell.t === 'e' || (cell.f && cell.v == null)) {
         const position = XLSX.utils.decode_cell(address);
-        errors.push({ row: position.r + 1, column: position.c, message: cell.t === 'e'
-          ? `Spreadsheet error at ${address}. Correct the workbook before importing.`
-          : `Formula at ${address} has no saved result. Recalculate and save the workbook in Excel before importing.` });
+        const code = cell.t === 'e' && typeof cell.w === 'string' && /^#[A-Z0-9/!?]+$/.test(cell.w) ? cell.w : undefined;
+        errors.push(cell.t === 'e'
+          ? { row: position.r + 1, column: position.c, kind: 'error', ...(code ? { code } : {}),
+            message: `Spreadsheet error${code ? ` ${code}` : ''} at ${address}. Correct the workbook before importing.` }
+          : { row: position.r + 1, column: position.c, kind: 'uncalculated',
+            message: `Formula at ${address} has no saved result. Recalculate and save the workbook in Excel before importing.` });
       }
     }
     return { name, rows, errors };
@@ -84,17 +90,19 @@ function monthValue(value: unknown): string | undefined {
   return found.length === 1 ? found[0].value : undefined;
 }
 
-function metadata(rows: unknown[][], matches: (label: string) => boolean, accept: (value: unknown) => boolean): unknown[] {
+function metadata(rows: unknown[][], tableRow: number, matches: (label: string) => boolean, accept: (value: unknown) => boolean): unknown[] {
   const found: unknown[] = [];
   rows.forEach((row, r) => row.forEach((value, c) => {
     if (!matches(key(value))) return;
     if (accept(value)) found.push(value);
     // Standard SF2 uses merged labels with the value to the right. Some school
     // templates place it underneath; inspect both directions before giving up.
+    // Never look below into the learner table: a blank Section field would
+    // otherwise pick up a day heading such as "W".
     const horizontal = row.slice(c + 1, c + 15).find(accept);
     if (horizontal !== undefined) found.push(horizontal);
     else {
-      const vertical = rows.slice(r + 1, r + 7).flatMap(next => next.slice(c, c + 3)).find(accept);
+      const vertical = rows.slice(r + 1, Math.min(r + 7, tableRow)).flatMap(next => next.slice(c, c + 3)).find(accept);
       if (vertical !== undefined) found.push(vertical);
     }
   }));
@@ -135,7 +143,7 @@ export function scanSf2Sheet(sheet: Sf2Sheet, options: Sf2ScanOptions): Sf2Repor
   if (nameLabels.some(label => label.r === name.r && label.c !== name.c)) {
     report.errors.push('Multiple learner name columns were found. Keep one full-name column in the SF2 table.'); return report;
   }
-  const monthLabels = metadata(upper, label => /^reportforthemonth(?:of)?/.test(label), value => Boolean(monthValue(value)));
+  const monthLabels = metadata(upper, name.r, label => /^reportforthemonth(?:of)?/.test(label), value => Boolean(monthValue(value)));
   const detectedMonths = [...new Set(monthLabels.map(monthValue).filter(Boolean))];
   if (detectedMonths.length > 1) report.errors.push('The report contains conflicting month labels. Correct the workbook before importing.');
   report.detectedMonth = detectedMonths[0] || monthValue(sheet.name);
@@ -148,18 +156,18 @@ export function scanSf2Sheet(sheet: Sf2Sheet, options: Sf2ScanOptions): Sf2Repor
     if (report.detectedMonth && report.detectedMonth !== report.month) report.warnings.push(`The workbook says ${report.detectedMonth}; this import will be saved to ${report.month} as selected.`);
   }
   const yearPattern = /\b(20\d{2})\s*[-/–—]\s*(20\d{2})\b/;
-  const years = metadata(upper, label => label === 'schoolyear', value => yearPattern.test(text(value)))
+  const years = metadata(upper, name.r, label => label === 'schoolyear', value => yearPattern.test(text(value)))
     .map(value => text(value).match(yearPattern)!.slice(1).join('-'));
   report.detectedSchoolYear = years[0];
   if (years.some(value => value !== options.schoolYear)) report.errors.push(`The workbook school year (${[...new Set(years)].join(', ')}) does not match ${options.schoolYear}.`);
-  const grades = metadata(upper, label => label === 'gradelevel', value => /^(?:(?:grade\s*)?[1-9]|kinder(?:garten)?|kg)$/i.test(text(value)));
+  const grades = metadata(upper, name.r, label => label === 'gradelevel', value => /^(?:(?:grade\s*)?[1-9]|kinder(?:garten)?|kg)$/i.test(text(value)));
   report.detectedGrade = grades.length ? normalizeCurriculumGrade(grades[0]) : undefined;
   if (grades.some(value => normalizeCurriculumGrade(value) !== normalizeCurriculumGrade(options.gradeLevel))) report.errors.push(`The workbook grade (${report.detectedGrade}) does not match ${options.gradeLevel}.`);
-  const sections = metadata(upper, label => label === 'section', value => Boolean(text(value)) && !labelLike(value));
+  const sections = metadata(upper, name.r, label => label === 'section', value => Boolean(text(value)) && !labelLike(value));
   report.detectedSection = sections.length ? text(sections[0]) : undefined;
   if (sections.some(value => key(value) !== key(options.section))) report.errors.push(`The workbook section (${report.detectedSection}) does not match ${options.section}.`);
   if (options.schoolId) {
-    const ids = metadata(upper, label => label === 'schoolid', value => /^\d{6}$/.test(text(value)));
+    const ids = metadata(upper, name.r, label => label === 'schoolid', value => /^\d{6}$/.test(text(value)));
     if (ids.some(value => text(value) !== options.schoolId)) report.errors.push('The workbook School ID does not match the current school.');
   }
   // SF2 templates often merge the name header across several columns, with the
@@ -170,8 +178,10 @@ export function scanSf2Sheet(sheet: Sf2Sheet, options: Sf2ScanOptions): Sf2Repor
   const nameEnd = nextHeader < Math.min(header.absent, header.present)
     ? nextHeader : Math.min(name.c + 6, header.absent, header.present);
   const lrnColumn = upper.flatMap(row => row.flatMap((value, c) => lrnHeader(value) ? [c] : []))[0];
-  const schoolDays = metadata(upper, label => /^(?:noofschooldays|numberofschooldays)$/.test(label), value => isAttendanceCount(text(value)) && Number(value) <= 31).map(value => text(value))[0];
+  const schoolDays = metadata(upper, upper.length, label => /^(?:noofschooldays|numberofschooldays)$/.test(label), value => isAttendanceCount(text(value)) && Number(value) <= 31).map(value => text(value))[0];
   const sourceNames = new Set<string>();
+  const cellIssues: NonNullable<Sf2Sheet['errors']> = [];
+  let namedRows = 0;
   for (let r = header.index + 1; r < rows.length; r++) {
     const row = rows[r];
     const names = row.slice(name.c, nameEnd).filter(value => typeof value === 'string' && /\p{L}/u.test(value) && text(value));
@@ -182,11 +192,12 @@ export function scanSf2Sheet(sheet: Sf2Sheet, options: Sf2ScanOptions): Sf2Repor
     const rowNumber = r + 1;
     const rowErrors = (sheet.errors || []).filter(issue => issue.row === rowNumber && (issue.column === header.present || issue.column === header.absent || issue.column === lrnColumn || (issue.column >= name.c && issue.column < nameEnd)));
     if (!sourceName && !countValues.some(Boolean) && !rowErrors.length) continue; // Empty numbered template row.
-    report.errors.push(...rowErrors.map(issue => `Row ${rowNumber}: ${issue.message}`));
+    cellIssues.push(...rowErrors);
     if (!sourceName) {
       if (!rowErrors.some(issue => issue.column >= name.c && issue.column < nameEnd)) report.errors.push(`Row ${rowNumber}: attendance totals have no learner name.`);
       continue;
     }
+    namedRows++;
     if (names.length > 1) { report.errors.push(`Row ${rowNumber}: multiple learner names occupy the name columns. Correct this row.`); continue; }
     if (sourceName.length > 250) { report.errors.push(`Row ${rowNumber}: learner name exceeds 250 characters.`); continue; }
     const sourceKey = normalizedName(sourceName);
@@ -210,8 +221,52 @@ export function scanSf2Sheet(sheet: Sf2Sheet, options: Sf2ScanOptions): Sf2Repor
     if (learnerId && !/^\d{12}$/.test(learnerId)) report.errors.push(`Row ${rowNumber}: LRN must contain exactly 12 digits.`);
     report.rows.push({ rowNumber, sourceName, ...(learnerId ? { learnerId } : {}), daysPresent, daysAbsent, classDays });
   }
-  if (!report.rows.length) report.errors.push('No complete learner attendance rows were found in this SF2 worksheet.');
+  const columnLabel = (column: number) => column === header.absent ? 'ABSENT' : column === header.present ? 'PRESENT' : column === lrnColumn ? 'LRN' : 'learner name';
+  report.errors.push(...summarizeCellIssues(cellIssues, columnLabel));
+  if (!report.rows.length) report.errors.push(namedRows
+    ? 'No complete learner attendance rows were found in this SF2 worksheet.'
+    : 'No learner names were found below the SF2 table header. This worksheet looks like a blank SF2 template. Choose the worksheet for the month you are importing.');
   return report;
+}
+
+/** Compresses sorted row numbers into ranges, e.g. "13–62, 64–113". */
+function rowRanges(rows: number[]): string {
+  const ranges: string[] = [];
+  for (let index = 0; index < rows.length;) {
+    let end = index;
+    while (end + 1 < rows.length && rows[end + 1] === rows[end] + 1) end++;
+    ranges.push(end === index ? String(rows[index]) : `${rows[index]}–${rows[end]}`);
+    index = end + 1;
+  }
+  return ranges.length > 6 ? `${ranges.slice(0, 6).join(', ')}, …` : ranges.join(', ');
+}
+
+function listLabels(values: string[]): string {
+  return values.length < 3 ? values.join(' and ') : `${values.slice(0, -1).join(', ')} and ${values[values.length - 1]}`;
+}
+
+/**
+ * One message per kind of cell problem. An unfilled template can carry hundreds
+ * of identical #REF! cells; listing each one buries the actual instruction.
+ */
+function summarizeCellIssues(issues: NonNullable<Sf2Sheet['errors']>, columnLabel: (column: number) => string): string[] {
+  const groups = new Map<string, NonNullable<Sf2Sheet['errors']>>();
+  issues.forEach((issue, index) => {
+    const id = issue.kind ? `${issue.kind}:${issue.code || ''}` : `single:${index}`;
+    groups.set(id, [...(groups.get(id) || []), issue]);
+  });
+  return [...groups.values()].map(group => {
+    const [first] = group;
+    if (group.length === 1) return `Row ${first.row}: ${first.message}`;
+    const rows = [...new Set(group.map(issue => issue.row))].sort((a, b) => a - b);
+    const columns = [...new Set(group.map(issue => issue.column))].sort((a, b) => a - b)
+      .map(column => `${columnLabel(column)} (${XLSX.utils.encode_col(column)})`);
+    const where = `${rows.length === 1 ? 'Row' : 'Rows'} ${rowRanges(rows)}`;
+    const columnText = `the ${listLabels(columns)} ${columns.length === 1 ? 'column' : 'columns'}`;
+    return first.kind === 'error'
+      ? `${where}: ${group.length} cells in ${columnText} show ${first.code ? `the spreadsheet error ${first.code}` : 'spreadsheet errors'}. Correct the workbook before importing.`
+      : `${where}: ${group.length} formula cells in ${columnText} have no saved result. Recalculate and save the workbook in Excel before importing.`;
+  });
 }
 
 function normalizedName(value: unknown): string {

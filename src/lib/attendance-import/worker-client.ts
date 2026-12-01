@@ -15,6 +15,7 @@ export class Sf2Reader {
         clearTimeout(timer);
         this.worker.onmessage = null;
         this.worker.onerror = null;
+        this.worker.onmessageerror = null;
         this.pending = null;
       };
       const timer = setTimeout(() => this.dispose('Reading SF2 exceeded 45 seconds. Use a smaller workbook.'), 45000);
@@ -25,7 +26,18 @@ export class Sf2Reader {
         if (event.data.error) reject(new Error(event.data.error));
         else resolve(event.data.value);
       };
-      this.worker.onerror = () => this.dispose('The SF2 reader failed. Choose the file again.');
+      // Users see a short instruction; the console keeps the real cause (for
+      // example a browser-only import that cannot load inside a worker).
+      this.worker.onerror = event => {
+        const where = event.filename ? ` (${event.filename}:${event.lineno}:${event.colno})` : '';
+        console.error(`SF2 reader worker crashed: ${event.message || 'unknown error'}${where}`);
+        this.dispose('The SF2 reader failed. Choose the file again.');
+      };
+      // Without this, an unreadable reply would wait for the 45-second timeout.
+      this.worker.onmessageerror = () => {
+        console.error('SF2 reader worker sent a reply that could not be read.');
+        this.dispose('The SF2 reader could not return its results. Choose the file again.');
+      };
       try { this.worker.postMessage({ ...message, id }, transfer); }
       catch (error) { cleanup(); reject(error); }
     });

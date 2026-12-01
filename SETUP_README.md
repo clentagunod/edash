@@ -403,6 +403,8 @@ Copy [`school-registration.example.json`](./school-registration.example.json) to
   "name": "Sample Elementary School",
   "nickname": "Sample ES",
   "schoolType": "ES",
+  "projectName": "Sample Learning Hub",
+  "projectNameMeaning": "",
   "tagline": "A welcoming learning community",
   "colorGradientTag": "#50A61E",
   "logoUrl": "/assets/edash/edash.png",
@@ -453,6 +455,9 @@ Requirements:
   In Card Printing, Music & Arts and Physical Education & Health appear under the computed MAPEH row. The existing elementary calculation also applies to secondary learners: average the configured components for each term, then average complete term results for the final MAPEH grade. The general average counts MAPEH once. Junior high reading uses Phil-IRI with no CRLA controls or charts; RMA remains available. Grade filters, enrollment/report breakdowns, student imports, and year rollover follow the offered grades. Partial learner updates preserve historical subject grades when a school's tag changes.
 
 - `colorGradientTag` is optional; when supplied, it must be a six-digit hexadecimal color (for example, `#50A61E`). It is copied to `schools/{id}.colorGradientTag` and used as the school's login-page accent.
+- `projectNameMeaning` is optional (up to 160 characters): what `projectName` stands for or describes, for example `"Electronic Data and Analytics Dashboard"`. It appears below the project name on the sign-in page and as one line on the school card, and only when `projectName` is set.
+- `registeredAt` is optional (`YYYY-MM-DD`). School selection lists schools oldest first. The registration script sets today's date only when it creates a new school document; it never re-dates an existing one. Change it in **Developer Console → School Information**.
+- `badges` is optional: a list of badge IDs from `shared/school-badges.mjs`, for example `["newcomer", "verified"]`. Developers normally manage badges in **Developer Console → School Information → Badges**. See [School registration → Registration date and badges](./SCHOOL_REGISTRATION_SETUP.md#registration-date-and-badges-developer-managed).
 - `logoUrl` accepts a website image path or an HTTPS image URL. `public/assets/school/logo.png`, `assets/school/logo.png`, and `/assets/school/logo.png` all resolve to `/assets/school/logo.png`, including from nested parent-portal routes. Place the image in the website's `public` folder and deploy it with the app; the registration tools store its reference without uploading it. Hosted HTTPS image URLs keep their remote host. The same path resolution applies to division/district logos and printed documents. `videoUrl` is empty or a same-site/HTTPS direct asset URL.
 - `schoolInfo` is optional and, when supplied, contains the printable school location map: `region`, `divisionOffice`, and `district` (each a string up to 160 characters). These are written on `schools/{id}.schoolInfo` and prefill the Student Card letterhead.
 - All six `firebaseConfig` values must be copied from that school's Firebase Web App settings.

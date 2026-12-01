@@ -1,5 +1,5 @@
 {
-  "snapshotDate": "2026-11-30",
+  "snapshotDate": "2026-12-01",
   "websiteSchemaVersion": 3,
   "appVersion": "1.0.0",
   "sources": [
@@ -17,7 +17,7 @@
   ],
   "notes": "Standalone copies, not runtime references. Tenant defaults combine the documented bootstrap paths and current app settings. Tenant writes are create-only. Update snapshots and hashes deliberately when website defaults change.",
   "sha256": {
-    "school-registration.example.json": "c941576ce828777e81236a6d722c59de88f603b965b2122c874e50272515db78",
+    "school-registration.example.json": "d6ae9ee5638ef8ccd8be38d50f171724b7b1e7c25d6095432ef73d1443caa757",
     "school-registry.rules": "35482168afca49969cc402226699325792c19bf1dca10d04396e4820f0f7344e",
     "firestore.rules": "bdeb388cfa84884b49a2255af0e35b1b293b5e6eda3f76970a72d06d2d9de985",
     "firebase.index.json": "e4c299a23f616afe61d73e95bea999afa2424b0328d64ce0a296f3549e1b4b54",

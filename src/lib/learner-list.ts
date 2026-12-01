@@ -427,7 +427,8 @@ export async function renderExtraFieldInputs(existingExtra) {
   if (programGrid) for (const program of LL.programDefinitions.filter(item => item.legacyField)) {
     const input = document.getElementById(`f_${program.legacyField}`);
     const label = input?.closest('label');
-    if (input && label) { input.disabled = true; label.hidden = !program.active; label.replaceChildren(input, document.createTextNode(` ${program.label}`)); }
+    // Only an inactive program locks its saved tag; active programs stay editable in every school year.
+    if (input && label) { input.disabled = !program.active; label.hidden = !program.active; label.replaceChildren(input, document.createTextNode(` ${program.label}`)); }
   }
 
   container.style.display = "grid";
@@ -477,7 +478,8 @@ export function renderConfiguredProgramInputs(learner = {}) {
   for (const program of LL.programDefinitions.filter(program => program.legacyField)) {
     const input = document.getElementById(`f_${program.legacyField}`);
     if (input) {
-      input.disabled = true;
+      // Only an inactive program locks its saved tag; active programs stay editable in every school year.
+      input.disabled = !program.active;
       const label = input.closest('label');
       if (label) {
         label.hidden = !program.active;

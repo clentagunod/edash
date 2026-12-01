@@ -74,6 +74,24 @@ describe('SF2 attendance review workflow', () => {
     expect(host.textContent).toContain('1 updated');
   });
 
+  it('preselects the worksheet named for the chosen month and skips a template sheet', async () => {
+    mocks.parse.mockResolvedValue({ sheets: ['Template', 'JULY', 'AUGUST'] });
+    await select('Grade and section', targetValue); await file();
+    expect(control('Worksheet').value).toBe('1');
+    await select('Attendance month', 'Aug');
+    expect(control('Worksheet').value).toBe('2');
+    await act(async () => button('Validate attendance').click());
+    expect(mocks.scan).toHaveBeenCalledWith(2, expect.objectContaining({ month: 'Aug' }));
+  });
+
+  it('keeps a worksheet the user picked when the month changes', async () => {
+    mocks.parse.mockResolvedValue({ sheets: ['Template', 'JULY', 'AUGUST'] });
+    await select('Grade and section', targetValue); await file();
+    await select('Worksheet', '0');
+    await select('Attendance month', 'Aug');
+    expect(control('Worksheet').value).toBe('0');
+  });
+
   it('requires separate consent before overwriting an existing monthly record', async () => {
     mocks.match.mockReturnValue({ entries: [{ ...entry, expectedAttendance: { daysPresent: { July: '20' }, daysAbsent: { July: '2' }, classDays: { July: '22' } } }], errors: [], warnings: [], unmatchedMasterlist: [], unmatchedFile: [] });
     await review(); await confirm();
@@ -95,7 +113,8 @@ describe('SF2 attendance review workflow', () => {
     expect(host.querySelector('tbody')).toBeNull();
     expect(mocks.save).not.toHaveBeenCalled();
     await act(async () => button('Validate attendance').click());
-    expect(mocks.scan).toHaveBeenLastCalledWith(0, expect.objectContaining({ month: 'Aug' }));
+    // The AUGUST worksheet follows the month change because no sheet was picked by hand.
+    expect(mocks.scan).toHaveBeenLastCalledWith(1, expect.objectContaining({ month: 'Aug' }));
   });
 
   it('shows manual-month and missing-masterlist warnings for explicit review', async () => {

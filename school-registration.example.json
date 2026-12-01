@@ -5,6 +5,7 @@
   "nickname": "Sample ES",
   "schoolType": "ES",
   "projectName": "Sample Learning Hub",
+  "projectNameMeaning": "",
   "tagline": "A welcoming learning community",
   "colorGradientTag": "#50A61E",
   "logoUrl": "/assets/edash/edash.png",

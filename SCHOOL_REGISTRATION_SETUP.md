@@ -48,6 +48,22 @@ Do not rename/reorder the generated tabs or columns. Do not overwrite ID, token 
 
 If this spreadsheet already has registrations before deploying a version that adds `schoolType`, make this one-time migration in the **Registrations** tab before updating the Apps Script deployment: insert one column immediately after `driveLink` (the last school profile field) and before `driveSharingConfirmedAt`; set row 1 of that column to exactly `schoolType`. For existing rows, fill the appropriate code (`ES`, `JHS`, `JHS_SHS`, or `SHS`) based on the saved `schoolProfileJson`; historical submissions without a type should be reviewed instead of assumed. Keep the rest of the headers in their current order. Then replace the Apps Script source, save, deploy it as a new version, and run `checkRegistrationSetup`; the Registrations tab should report `ready`. If the sheet is new and empty, no manual column edit is needed: `initializeRegistrationSheets` creates the updated header automatically.
 
+### One-time migration: Workspace name meaning column
+
+Registration includes an optional **Workspace name meaning** field: what the workspace (project) name stands for or describes, for example *E-Dash: Electronic Data and Analytics Dashboard* (up to 160 characters). Columns added after launch always go **at the end** of the **Registrations** tab, so existing rows never shift.
+
+Do these steps in this order. The script refuses to save registrations while the sheet's header row differs from the script's header list, so updating the script before the sheet makes registration submissions fail with `REGISTRATION_SHEET_SCHEMA_MISMATCH` until the column exists.
+
+1. Open the spreadsheet and the **Registrations** tab. Find the last header in row 1; it is `schoolProfileJson`.
+2. In the first empty column to its right, type exactly `projectNameMeaning` in row 1 (case-sensitive, no spaces). Do not insert it anywhere else, and do not move other columns.
+3. Leave the cells below it empty for registrations that already exist. They did not collect this field.
+4. Open **Extensions → Apps Script**, replace the script with the current `gscripts/SchoolRegistration.gs`, and save.
+5. **Deploy → Manage deployments → Edit (pencil) → Version: New version → Deploy.** Keep the same web app URL, so the Vercel relay setting does not change.
+6. Run `checkRegistrationSetup` in the editor. **Registrations** must report `ready`.
+7. Deploy the website (Vercel) so the registration form shows the new field.
+
+After this, each new registration stores the value in the `projectNameMeaning` column and in `schoolProfileJson`. A brand-new, empty spreadsheet needs none of this: `initializeRegistrationSheets` writes the full header row.
+
 ## 3. Deploy the Google Apps Script web app
 
 1. Choose **Deploy → New deployment**.
@@ -161,6 +177,7 @@ The `schoolProfileJson` cell is a normal school profile draft, deliberately miss
 | Registration input | Registry destination |
 | --- | --- |
 | Official name, short name, project name, tagline, brand color | `name`, `nickname`, `projectName`, `tagline`, `colorGradientTag` |
+| Workspace name meaning (optional) | `projectNameMeaning`, at most 160 characters. Shown below the project name on the school's sign-in page and as one line on its school card |
 | School type / educational levels offered | Root `schoolType`: `ES`, `JHS`, `JHS_SHS`, or `SHS` |
 | Official DepEd ID | `schoolInfo.id` (preserved as text, including leading zeroes) |
 | Region, division, district | `schoolInfo.region`, `schoolInfo.divisionOffice`, `schoolInfo.district` |
@@ -172,6 +189,27 @@ The `schoolProfileJson` cell is a normal school profile draft, deliberately miss
 The developer assigns the slug `id` for `schools/{schoolId}`, hosts the approved assets and sets `logoUrl`, `videoUrl`, and optionally `schoolInfo.divisionLogoUrl` / `districtLogoUrl`, adds the tenant `firebaseConfig`, sets audit/feedback endpoints and entitlements, and enables the school when ready. Drive sharing URLs are not direct video playback URLs; do not copy a folder link into `videoUrl`.
 
 The selected school type is saved in the dedicated `schoolType` column and inside `schoolProfileJson`. The form requires an explicit choice from **ES** (Elementary School, Kinder–Grade 6), **JHS** (Junior High School, Grades 7–10), **JHS+SHS** (Junior and Senior High School, Grades 7–12), or **SHS** (Senior High School, Grades 11–12). The stored code for JHS+SHS is `JHS_SHS`. Review legacy registrations without a type and set the correct code during provisioning. Existing central schools can be tagged manually without rerunning onboarding. See the [registration JSON schema](./SETUP_README.md#6-build-the-school-registration-json) for grade coverage.
+
+### Registration date and badges (Developer-managed)
+
+Two more registry fields are set by a Developer, not by the school:
+
+- `registeredAt`: the registration date as `YYYY-MM-DD`. School selection lists schools from the oldest date to the newest, 8 per page. `npm run registry:register-school` fills in today's Philippine date only when it creates a brand-new school document. It never re-dates an existing school. The Edash Provision tool does not set it, because its merge write could re-date an existing school. Set or correct it in **Developer Console → School Information → Registration date**. Schools without a date appear after all dated schools, A–Z.
+- `badges`: a list of badge IDs, picked in **Developer Console → School Information → Badges**. The catalog (names, meanings, IDs) is `shared/school-badges.mjs`; designs are in `src/components/SchoolBadges.tsx`. Badges are not awarded or removed automatically. For example, remove **Newcomer** from the previous school yourself when a new school registers.
+
+| Badge | ID | Meaning |
+| --- | --- | --- |
+| Newcomer | `newcomer` | The newest school to join E-Dash |
+| Pioneer | `pioneer` | Among the first schools to use E-Dash |
+| First ES / JHS / JHS + SHS / SHS / IS | `first-es`, `first-jhs`, `first-jhs-shs`, `first-shs`, `first-is` | The first school of that type registered. IS (Integrated School) is a badge only, not a school type |
+| 1 Year / 5 Years / 10 Years | `year-1`, `year-5`, `year-10` | Time on E-Dash |
+| Top Performer | `top-performer` | Completed learner data encoding quickly |
+| Complete Profiles | `complete-profiles` | Encoded every learner profile for the school year |
+| Verified | `verified` | School identity confirmed by the E-Dash team |
+| EduAI Early Adopter | `eduai-early-adopter` | Among the first schools to use EduAI |
+| Feedback Champion | `feedback-champion` | Shared feedback that improved E-Dash |
+
+**Firestore rules:** no change and no redeploy are needed. `school-registry.rules` already makes enabled `schools/{schoolId}` documents publicly readable, which the sign-in page and school cards need, and blocks all client writes. `projectNameMeaning`, `registeredAt`, and `badges` are written only through server credentials (Developer Console API, registration script, or Edash Provision), like the other registry fields. Tenant `firestore.rules` are unaffected.
 
 The public school registry makes enabled school documents readable to clients. Review which school head/contact information you publish; keep the onboarding contact, invitation metadata, and Drive folder link in the private spreadsheet. No registration contact details are automatically published by this workflow.
 

@@ -5,7 +5,7 @@ import { fsGetCardPrintingPreferences, fsGetSchoolYears, fsGetSections } from '.
 import { attendanceImportSections, importSf2Attendance, loadAttendanceImportTargets } from '../lib/attendance-import/store';
 import { matchSf2Rows, SF2_MONTHS, type AttendanceImportEntry, type Sf2Report, type Sf2Review } from '../lib/attendance-import/sf2';
 import { Sf2Reader } from '../lib/attendance-import/worker-client';
-import { attendanceMonthNeedsReplacement, attendanceMonthValues, canonicalAttendanceMonth } from '../lib/attendance-import/months';
+import { attendanceMonthNeedsReplacement, attendanceMonthValues, canonicalAttendanceMonth, preferredSf2Worksheet } from '../lib/attendance-import/months';
 import type { ImportPanelProps } from './ImportDialogLauncher';
 import '../styles/components/student-import.css';
 import '../styles/components/attendance-import.css';
@@ -48,6 +48,8 @@ export default function AttendanceImportPanel({ authorized, initialYear, onBusyC
   const access = useRef(authorized);
   const operation = useRef(0);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
+  // Follow the month with the preselected worksheet until the user picks one.
+  const sheetChosen = useRef(false);
   access.current = authorized;
   const busy = ['reading', 'scanning', 'saving'].includes(phase);
   const target = sections.find(value => JSON.stringify([value.gradeLevel, value.section]) === placement);
@@ -117,6 +119,7 @@ export default function AttendanceImportPanel({ authorized, initialYear, onBusyC
     const request = ++operation.current;
     reader.current?.dispose(); reader.current = null;
     setReview(null); setSheets([]); setSheet(0); setConfirmed(false); setOverwrite(false); setSkipMissing(false);
+    sheetChosen.current = false;
     setFilename(file.name); setPhase('reading'); setStatus('Reading SF2 worksheets…');
     try {
       if (!/\.(xlsx|xls|xlsb)$/i.test(file.name)) throw new Error('Choose an Excel SF2 workbook (.xlsx, .xls, or .xlsb).');
@@ -124,7 +127,7 @@ export default function AttendanceImportPanel({ authorized, initialYear, onBusyC
       const next = new Sf2Reader(); reader.current = next;
       const result = await next.parse(await file.arrayBuffer());
       if (!mounted.current || !access.current || operation.current !== request) return;
-      setSheets(result.sheets); setPhase('ready'); setStatus('Choose the worksheet, month, and section, then validate learner matches.');
+      setSheets(result.sheets); setSheet(preferredSf2Worksheet(result.sheets, month)); setPhase('ready'); setStatus('Choose the worksheet, month, and section, then validate learner matches.');
     } catch (error) {
       if (!mounted.current || !access.current || operation.current !== request) return;
       reader.current?.dispose(); reader.current = null; setPhase('error'); setStatus((error as Error).message);
@@ -186,7 +189,11 @@ export default function AttendanceImportPanel({ authorized, initialYear, onBusyC
         <legend className="visually-hidden">Attendance Record to update</legend>
         <label>School year<select value={year} onChange={event => { setYear(event.target.value); setPlacement(''); invalidate(); }}><option value="">Select school year</option>{years.map(value => <option key={value.schoolYear}>{value.schoolYear}</option>)}</select></label>
         <label>Grade and section<select value={placement} onChange={event => { setPlacement(event.target.value); invalidate(); }}><option value="">Select configured section</option>{sections.map(value => <option key={JSON.stringify([value.gradeLevel, value.section])} value={JSON.stringify([value.gradeLevel, value.section])}>{value.gradeLevel} · {value.section}</option>)}</select></label>
-        <label>Attendance month<select value={month} onChange={event => { setMonth(event.target.value); invalidate(); }}><option value="auto">Autodetect from SF2</option>{SF2_MONTHS.map(value => <option key={value.value} value={value.value}>{value.label}</option>)}</select></label>
+        <label>Attendance month<select value={month} onChange={event => {
+          const next = event.target.value; setMonth(next);
+          if (!sheetChosen.current && sheets.length) setSheet(preferredSf2Worksheet(sheets, next));
+          invalidate();
+        }}><option value="auto">Autodetect from SF2</option>{SF2_MONTHS.map(value => <option key={value.value} value={value.value}>{value.label}</option>)}</select></label>
       </fieldset>
       <p className="student-import-hint">Autodetect reads the “Report for the Month of” header. Select a month explicitly to override it; any difference will appear in the review.</p>
       <div className="student-import-file-row">
@@ -195,7 +202,7 @@ export default function AttendanceImportPanel({ authorized, initialYear, onBusyC
         <button className="btn btn-secondary" type="button" disabled={busy || setupBusy || !!setupError} onClick={() => fileInput.current?.click()}>{filename ? 'Change file' : 'Choose file'}</button>
       </div>
       {!!sheets.length && <div className="student-import-sheet-options attendance-import-worksheet">
-        <label>Worksheet<select value={sheet} disabled={busy || setupBusy} onChange={event => { setSheet(Number(event.target.value)); invalidate(); }}>{sheets.map((name, index) => <option key={name} value={index}>{name}</option>)}</select></label>
+        <label>Worksheet<select value={sheet} disabled={busy || setupBusy} onChange={event => { sheetChosen.current = true; setSheet(Number(event.target.value)); invalidate(); }}>{sheets.map((name, index) => <option key={name} value={index}>{name}</option>)}</select></label>
         <button className="btn btn-primary" type="button" disabled={busy || setupBusy || !!setupError || !target} onClick={() => void validate()}>Validate attendance</button>
       </div>}
     </section>

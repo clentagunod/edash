@@ -1,12 +1,13 @@
 import { normalizeAssetReference } from '../shared/asset-reference.mjs';
 import { normalizeSchoolType, SCHOOL_TYPES } from '../shared/school-type.mjs';
+import { isRegistrationDate, normalizeSchoolBadges, SCHOOL_BADGE_IDS } from '../shared/school-badges.mjs';
 
 const ACTIONS = new Set(['listSchools', 'updateSchool', 'listUsers', 'setDeveloperRole']);
 const STAFF_ROLES = new Set(['School Admin', 'Registrar', 'Teacher']);
 const SCHOOL_ID = /^[a-z0-9][a-z0-9-]{1,62}$/;
 const PROJECT_ID = /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/;
 const MAX_BYTES = 48 * 1024;
-const SCHOOL_FIELDS = ['enabled', 'name', 'nickname', 'schoolType', 'projectName', 'tagline', 'colorGradientTag', 'logoUrl', 'videoUrl', 'canUseEduAI', 'schoolInfo', 'schoolHead', 'firebaseConfig', 'auditLogApiUrl', 'feedbackApiUrl'];
+const SCHOOL_FIELDS = ['enabled', 'name', 'nickname', 'schoolType', 'projectName', 'projectNameMeaning', 'tagline', 'registeredAt', 'badges', 'colorGradientTag', 'logoUrl', 'videoUrl', 'canUseEduAI', 'schoolInfo', 'schoolHead', 'firebaseConfig', 'auditLogApiUrl', 'feedbackApiUrl'];
 const CONFIG_FIELDS = ['apiKey', 'authDomain', 'projectId', 'storageBucket', 'messagingSenderId', 'appId'];
 const INFO_FIELDS = ['region', 'divisionOffice', 'district', 'schoolAddr', 'address', 'contactNumber', 'email', 'fbPage', 'motto', 'divisionLogoUrl', 'districtLogoUrl'];
 const HEAD_FIELDS = ['name', 'position', 'email', 'phoneNumber'];
@@ -56,8 +57,20 @@ export function validateDeveloperSchool(value, schoolId, allowedProjects) {
     if (schoolType === null) throw failure(400, `School type must be one of: ${SCHOOL_TYPES.join(', ')}.`);
     result.schoolType = schoolType;
   }
-  for (const [field, max] of [['projectName', 120], ['tagline', 240]]) {
+  for (const [field, max] of [['projectName', 120], ['projectNameMeaning', 160], ['tagline', 240]]) {
     if (value[field] !== undefined) result[field] = text(value[field], field, max);
+  }
+  // Orders the public school directory (oldest first). Empty leaves a school undated.
+  if (value.registeredAt !== undefined) {
+    if (value.registeredAt !== '' && !isRegistrationDate(value.registeredAt)) throw failure(400, 'Registration date must be a real date written as YYYY-MM-DD.');
+    result.registeredAt = value.registeredAt;
+  }
+  if (value.badges !== undefined) {
+    if (!Array.isArray(value.badges) || value.badges.length > SCHOOL_BADGE_IDS.length
+      || normalizeSchoolBadges(value.badges).length !== value.badges.length) {
+      throw failure(400, `Badges must be a list of distinct known badges: ${SCHOOL_BADGE_IDS.join(', ')}.`);
+    }
+    result.badges = normalizeSchoolBadges(value.badges);
   }
   if (value.colorGradientTag !== undefined) {
     if (typeof value.colorGradientTag !== 'string' || !/^#[0-9a-f]{6}$/i.test(value.colorGradientTag)) throw failure(400, 'School color must be a six-digit hexadecimal color.');

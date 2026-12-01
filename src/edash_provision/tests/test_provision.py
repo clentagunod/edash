@@ -183,6 +183,22 @@ class ProvisionTests(unittest.TestCase):
         data.pop("schoolType")
         self.assertNotIn("schoolType", validate_registration(data, "central-registry").data)
 
+    def test_registration_meaning_date_and_badges(self):
+        data = self.registration()
+        doc = validate_registration({**data, "projectNameMeaning": "  Electronic Data and Analytics Dashboard ",
+                                     "registeredAt": "2024-06-03", "badges": ["newcomer", "verified"]}, "central-registry")
+        self.assertEqual(doc.data["projectNameMeaning"], "Electronic Data and Analytics Dashboard")
+        self.assertEqual(doc.data["registeredAt"], "2024-06-03")
+        self.assertEqual(doc.data["badges"], ["newcomer", "verified"])
+        for override in ({"projectNameMeaning": "x" * 161}, {"registeredAt": "2024-02-30"}, {"registeredAt": "06/03/2024"},
+                         {"badges": "newcomer"}, {"badges": ["newcomer", "newcomer"]}, {"badges": ["Bad ID"]}):
+            with self.subTest(override=override), self.assertRaises(ProvisionError):
+                validate_registration({**data, **override}, "central-registry")
+
+    def test_registration_never_defaults_the_date_on_a_merge_write(self):
+        # A blind merge must not re-date an existing school as newly registered.
+        self.assertNotIn("registeredAt", validate_registration(self.registration(), "central-registry").data)
+
     def test_registration_rejects_private_keys_placeholders_and_wrong_target(self):
         data = self.registration()
         with self.assertRaises(ProvisionError):

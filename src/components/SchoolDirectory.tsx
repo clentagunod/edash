@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { RegisteredSchool } from '../lib/school-registry';
-import { filterSchoolDirectory, SCHOOL_LEVEL_FILTERS, schoolProjectName, schoolTypeBadge, type SchoolLevelFilter } from '../lib/school-directory';
+import { directoryPageNumbers, filterSchoolDirectory, SCHOOL_LEVEL_FILTERS, schoolProjectName, schoolProjectNameMeaning, schoolTypeBadge, type SchoolLevelFilter } from '../lib/school-directory';
+import { schoolBadges } from '../../shared/school-badges.mjs';
 import { useCountUp } from '../hooks/useCountUp';
 import SchoolLogo from './SchoolLogo';
+import { SchoolBadgeDescription, SchoolCardBadges } from './SchoolBadges';
 
 export type SchoolDirectoryStatus = 'loading' | 'ready' | 'error';
 
@@ -19,7 +21,7 @@ interface SchoolDirectoryProps {
   onRegister: () => void;
 }
 
-export const SCHOOL_DIRECTORY_PAGE_SIZE = 24;
+export const SCHOOL_DIRECTORY_PAGE_SIZE = 8;
 export const SCHOOL_DIRECTORY_SEARCH_DELAY_MS = 150;
 const SKELETON_CARDS = 6;
 const MAX_STAGGER = 11;
@@ -45,14 +47,18 @@ export default function SchoolDirectory({ schools, status, lastUsedId, openingId
   const [query, setQuery] = useState('');
   const [search, setSearch] = useState('');
   const [level, setLevel] = useState<SchoolLevelFilter>('all');
-  const [visible, setVisible] = useState(SCHOOL_DIRECTORY_PAGE_SIZE);
+  const [page, setPage] = useState(1);
   const [indicator, setIndicator] = useState<IndicatorBox | null>(null);
+  const grid = useRef<HTMLUListElement>(null);
   const result = useMemo(() => filterSchoolDirectory(schools, search, level), [schools, search, level]);
   const totals = useMemo(() => filterSchoolDirectory(schools, '', 'all').counts, [schools]);
   const ready = status === 'ready';
   const searchable = ready && schools.length > 0;
   const busy = Boolean(openingId);
-  const shown = result.schools.slice(0, visible);
+  const pageCount = Math.max(1, Math.ceil(result.schools.length / SCHOOL_DIRECTORY_PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+  const firstIndex = (currentPage - 1) * SCHOOL_DIRECTORY_PAGE_SIZE;
+  const shown = result.schools.slice(firstIndex, firstIndex + SCHOOL_DIRECTORY_PAGE_SIZE);
   const levelsOffered = SCHOOL_LEVEL_FILTERS.filter(filter => filter.id !== 'all' && totals[filter.id] > 0).length;
   const schoolCount = useCountUp(ready ? schools.length : 0);
   const levelCount = useCountUp(ready ? levelsOffered : 0);
@@ -63,7 +69,14 @@ export default function SchoolDirectory({ schools, status, lastUsedId, openingId
     const timer = window.setTimeout(() => setSearch(query), SCHOOL_DIRECTORY_SEARCH_DELAY_MS);
     return () => window.clearTimeout(timer);
   }, [query]);
-  useEffect(() => { setVisible(SCHOOL_DIRECTORY_PAGE_SIZE); }, [search, level]);
+  useEffect(() => { setPage(1); }, [search, level]);
+
+  // Bring the new page's first card into view when the list top has scrolled away.
+  const goToPage = (next: number) => {
+    setPage(next);
+    const top = grid.current?.getBoundingClientRect().top ?? 0;
+    if (top < 0) grid.current?.scrollIntoView({ block: 'start', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  };
 
   // The sliding highlight follows the pressed filter, including when the pills wrap.
   const measureIndicator = useCallback(() => {
@@ -138,23 +151,28 @@ export default function SchoolDirectory({ schools, status, lastUsedId, openingId
       <button type="button" className="school-home-button school-home-button--secondary" onClick={clearFilters}>Clear search and filters</button>
     </div>}
 
-    {ready && shown.length > 0 && <ul className="school-directory-grid" key={`${level}|${search}`}>
+    {ready && shown.length > 0 && <ul ref={grid} className="school-directory-grid" key={`${level}|${search}|${currentPage}`}>
       {shown.map((school, index) => {
         const location = schoolLocation(school);
         const projectName = schoolProjectName(school);
+        const meaning = projectName ? schoolProjectNameMeaning(school) : '';
+        const badges = schoolBadges(school.badges);
+        const badgeDescriptionId = `${searchId}-badges-${school.id}`;
         const opening = openingId === school.id;
         const accent = typeof school.colorGradientTag === 'string' && ACCENT.test(school.colorGradientTag) ? school.colorGradientTag : '';
         const style = { '--stagger': Math.min(index, MAX_STAGGER), ...(accent ? { '--school-accent': accent } : {}) } as CSSProperties;
         return <li key={school.id} style={style}>
-          <button type="button" className={`school-card${opening ? ' is-opening' : ''}`} disabled={busy} data-school-id={school.id}
-            onClick={() => onSelect(school)}>
+          <button type="button" className={`school-card${opening ? ' is-opening' : ''}${badges.length ? ' has-badges' : ''}`} disabled={busy} data-school-id={school.id}
+            aria-describedby={badges.length ? badgeDescriptionId : undefined} onClick={() => onSelect(school)}>
             <span className="school-card-top">
               <SchoolLogo className="school-card-logo" name={school.name} logoUrl={school.logoUrl} />
               {school.id === lastUsedId && <span className="school-card-badge school-card-badge--recent">Last used</span>}
             </span>
+            <SchoolCardBadges badges={school.badges} />
             {projectName
               ? <>
                 <span className="school-card-project"><span className="school-card-project-text">{projectName}</span></span>
+                {meaning && <span className="school-card-meaning">{meaning}</span>}
                 <span className="school-card-name school-card-name--sub">{school.name}</span>
               </>
               : <span className="school-card-name">{school.name}</span>}
@@ -166,14 +184,27 @@ export default function SchoolDirectory({ schools, status, lastUsedId, openingId
               {!opening && <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 10h12m-5-5 5 5-5 5" /></svg>}
             </span>
           </button>
+          <SchoolBadgeDescription badges={school.badges} id={badgeDescriptionId} />
         </li>;
       })}
     </ul>}
 
-    {ready && result.schools.length > shown.length && <div className="school-directory-more">
-      <button type="button" className="school-home-button school-home-button--secondary"
-        onClick={() => setVisible(count => count + SCHOOL_DIRECTORY_PAGE_SIZE)}>Show more</button>
-      <p>{shown.length} of {result.schools.length}</p>
-    </div>}
+    {ready && pageCount > 1 && <nav className="school-directory-pagination" aria-label="School directory pages">
+      <p className="school-directory-page-range">Showing {firstIndex + 1}–{firstIndex + shown.length} of {result.schools.length}</p>
+      <div className="school-directory-pages">
+        <button type="button" className="school-directory-page school-directory-page--step" disabled={currentPage === 1}
+          aria-label="Previous page" onClick={() => goToPage(currentPage - 1)}>
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m12 5-5 5 5 5" /></svg>
+        </button>
+        {directoryPageNumbers(currentPage, pageCount).map((item, index) => item === 'gap'
+          ? <span key={`gap-${index}`} className="school-directory-page-gap" aria-hidden="true">…</span>
+          : <button key={item} type="button" className="school-directory-page" aria-label={`Page ${item}`}
+            aria-current={item === currentPage ? 'page' : undefined} onClick={() => goToPage(item)}>{item}</button>)}
+        <button type="button" className="school-directory-page school-directory-page--step" disabled={currentPage === pageCount}
+          aria-label="Next page" onClick={() => goToPage(currentPage + 1)}>
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m8 5 5 5-5 5" /></svg>
+        </button>
+      </div>
+    </nav>}
   </div>;
 }

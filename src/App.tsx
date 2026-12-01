@@ -205,7 +205,8 @@ export function SchoolRegistrationGate({ children }: { children: ReactNode }) {
         if (registeredSchool && sameSchoolRegistration(registeredSchool, school)) {
           setEduAiEnabled(registeredSchool.canUseEduAI === true);
           if (registeredSchool.colorGradientTag !== school.colorGradientTag ||
-            registeredSchool.projectName !== school.projectName) {
+            registeredSchool.projectName !== school.projectName ||
+            registeredSchool.projectNameMeaning !== school.projectNameMeaning) {
             storeActiveSchool(registeredSchool);
             if (location.pathname === '/login') {
               window.location.reload();

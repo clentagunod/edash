@@ -94,6 +94,83 @@ describe('school directory homepage', () => {
     expect(card('san-roque').querySelector('.school-card-name--sub')?.textContent).toBe('San Roque Elementary School');
   });
 
+  describe('pages, badges and project name meaning', () => {
+    const dated = (count: number) => Array.from({ length: count }, (_, index) => ({
+      id: `school-${index + 1}`, enabled: true, name: `School ${String.fromCharCode(90 - index)}`, nickname: `S${index + 1}`,
+      schoolType: 'ES', logoUrl: '', registeredAt: `2025-01-${String(index + 1).padStart(2, '0')}`,
+    }));
+    const pageButton = (label: string) => host.querySelector<HTMLButtonElement>(`.school-directory-pagination [aria-label="${label}"]`)!;
+
+    it('shows eight schools per page, oldest registration first, and pages through the rest', async () => {
+      mocks.directory.mockResolvedValue([...dated(11)].reverse());
+      await render();
+      expect(cards().map(button => button.dataset.schoolId)).toEqual(dated(8).map(school => school.id));
+      expect(host.querySelector('.school-directory-page-range')?.textContent).toBe('Showing 1–8 of 11');
+      expect(pageButton('Previous page').disabled).toBe(true);
+      await act(async () => pageButton('Next page').click());
+      expect(cards().map(button => button.dataset.schoolId)).toEqual(['school-9', 'school-10', 'school-11']);
+      expect(pageButton('Page 2').getAttribute('aria-current')).toBe('page');
+      expect(pageButton('Next page').disabled).toBe(true);
+    });
+
+    it('returns to the first page when the search changes', async () => {
+      mocks.directory.mockResolvedValue(dated(11));
+      await render();
+      await act(async () => pageButton('Page 2').click());
+      await search('School');
+      expect(pageButton('Page 1').getAttribute('aria-current')).toBe('page');
+      expect(cards()).toHaveLength(8);
+    });
+
+    it('shows no page controls for eight or fewer schools', async () => {
+      mocks.directory.mockResolvedValue(dated(8));
+      await render();
+      expect(cards()).toHaveLength(8);
+      expect(host.querySelector('.school-directory-pagination')).toBeNull();
+    });
+
+    it('shows a school’s badges with their meanings on hover and for screen readers', async () => {
+      mocks.directory.mockResolvedValue([{ ...directory()[0], badges: ['top-performer', 'newcomer', 'unknown-badge'] }, ...directory().slice(1)]);
+      await render();
+      const medals = [...card('san-roque').querySelectorAll<HTMLElement>('.school-badge')];
+      expect(medals.map(medal => medal.dataset.badge)).toEqual(['newcomer', 'top-performer']);
+      expect(medals[0].querySelector('.school-badge-tip')?.textContent).toContain('The newest school to join E-Dash.');
+      const description = document.getElementById(card('san-roque').getAttribute('aria-describedby')!)!;
+      expect(description.textContent).toContain('Top Performer');
+      expect(card('san-roque').contains(description)).toBe(false);
+      expect(card('city-shs').hasAttribute('aria-describedby')).toBe(false);
+      expect(card('city-shs').querySelector('.school-card-medals')).toBeNull();
+    });
+
+    it('shows at most three badge slots and gathers the rest under a count', async () => {
+      mocks.directory.mockResolvedValue([{ ...directory()[0], badges: ['newcomer', 'pioneer', 'first-es', 'year-1', 'verified'] }]);
+      await render();
+      const slots = card('san-roque').querySelectorAll('.school-badge');
+      expect(slots).toHaveLength(3);
+      expect(card('san-roque').querySelector('.school-badge--more')?.textContent).toContain('+3');
+      expect(card('san-roque').querySelector('.school-badge--more .school-badge-tip')?.textContent).toContain('First ES');
+    });
+
+    it('on touch screens, tapping a badge shows its meaning instead of opening the school', async () => {
+      vi.stubGlobal('matchMedia', vi.fn((query: string) => ({ matches: query !== '(hover: hover)', addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+      mocks.directory.mockResolvedValue([{ ...directory()[0], badges: ['newcomer'] }]);
+      await render();
+      const medal = card('san-roque').querySelector<HTMLElement>('.school-badge')!;
+      await act(async () => medal.click());
+      expect(medal.classList.contains('is-open')).toBe(true);
+      expect(mocks.store).not.toHaveBeenCalled();
+      expect(mocks.signOut).not.toHaveBeenCalled();
+    });
+
+    it('shows the project name meaning under the project name', async () => {
+      mocks.directory.mockResolvedValue([{ ...directory()[0], projectName: 'E-Dash', projectNameMeaning: ' Electronic Data and Analytics Dashboard ' }]);
+      await render();
+      const meaning = card('san-roque').querySelector('.school-card-meaning')!;
+      expect(meaning.textContent).toBe('Electronic Data and Analytics Dashboard');
+      expect(meaning.previousElementSibling?.className).toBe('school-card-project');
+    });
+  });
+
   it('keeps the school name as the title when a school has no project name', async () => {
     await render();
     expect(card('city-shs').querySelector('.school-card-project')).toBeNull();

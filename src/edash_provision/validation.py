@@ -1,6 +1,7 @@
 """Offline validation and plan construction. This module never authenticates or writes."""
 
 from copy import deepcopy
+from datetime import date
 import hashlib
 import json
 from pathlib import Path
@@ -105,6 +106,16 @@ def _text(value: dict, key: str, maximum: int, *, required: bool = False) -> str
     return item.strip()
 
 
+def _registration_date(value: object) -> bool:
+    if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+        return False
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
+
+
 def _safe_url(value: str, asset: bool = False) -> bool:
     if asset and value.startswith("/") and not value.startswith("//") and "\\" not in value:
         return True
@@ -129,6 +140,18 @@ def validate_registration(value: dict, central_project: str) -> Document:
         result["tagline"] = _text(result, "tagline", 240)
     if "projectName" in result:
         result["projectName"] = _text(result, "projectName", 120)
+    if "projectNameMeaning" in result:
+        result["projectNameMeaning"] = _text(result, "projectNameMeaning", 160)
+    # Registration is a blind merge write, so the date is never defaulted here:
+    # that would re-date an existing school. Developers set it in the console.
+    if "registeredAt" in result and not _registration_date(result["registeredAt"]):
+        raise ProvisionError("registeredAt must be a real date written as YYYY-MM-DD, for example 2025-06-16.")
+    if "badges" in result:
+        badges = result["badges"]
+        # The website ignores unknown badge IDs; only the shape is checked here.
+        if not isinstance(badges, list) or len(badges) > 50 or len(set(map(str, badges))) != len(badges) \
+                or not all(isinstance(item, str) and re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}", item) for item in badges):
+            raise ProvisionError("badges must be a list of distinct badge IDs, for example [\"newcomer\", \"verified\"].")
     if "canUseEduAI" in result and not isinstance(result["canUseEduAI"], bool):
         raise ProvisionError("canUseEduAI must be a JSON boolean.")
     if "colorGradientTag" in result and (not isinstance(result["colorGradientTag"], str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", result["colorGradientTag"])):

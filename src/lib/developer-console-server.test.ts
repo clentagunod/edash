@@ -138,6 +138,34 @@ describe('Developer Console school registration updates', () => {
     expect(f.registry.records.get('schools/target-school').schoolType).toBe('JHS_SHS');
   });
 
+  it('saves and lists the workspace name meaning, registration date and badges', async () => {
+    const f = fixture();
+    const list = await f.request({ action: 'listSchools' });
+    const school = { ...list.body.data.schools[1], projectNameMeaning: ' Electronic Data and Analytics Dashboard ',
+      registeredAt: '2024-06-03', badges: ['top-performer', 'newcomer'] };
+    const saved = await f.request({ action: 'updateSchool', schoolId: school.id, school });
+    expect(saved.code).toBe(200);
+    expect(saved.body.data.school).toMatchObject({ projectNameMeaning: 'Electronic Data and Analytics Dashboard',
+      registeredAt: '2024-06-03', badges: ['newcomer', 'top-performer'] });
+    const relisted = await f.request({ action: 'listSchools' });
+    expect(relisted.body.data.schools[1].badges).toEqual(['newcomer', 'top-performer']);
+  });
+
+  it('clears badges and the registration date when a Developer removes them', async () => {
+    const f = fixture();
+    const school = { ...(await f.request({ action: 'listSchools' })).body.data.schools[1], registeredAt: '', badges: [] };
+    expect((await f.request({ action: 'updateSchool', schoolId: school.id, school })).code).toBe(200);
+    expect(f.registry.records.get('schools/target-school')).toMatchObject({ registeredAt: '', badges: [] });
+  });
+
+  it('rejects unknown or duplicate badges, impossible dates and an overlong meaning', () => {
+    const allowed = new Set([example.firebaseConfig.projectId]);
+    for (const override of [
+      { badges: ['gold-star'] }, { badges: ['newcomer', 'newcomer'] }, { badges: 'newcomer' },
+      { registeredAt: '2024-02-30' }, { registeredAt: '03/06/2024' }, { projectNameMeaning: 'x'.repeat(161) },
+    ]) expect(() => validateDeveloperSchool({ ...example, ...override }, example.id, allowed)).toThrow();
+  });
+
   it('updates example fields transactionally, normalizes assets and preserves unexposed fields', async () => {
     const f = fixture();
     const school = { ...example, id: 'target-school', enabled: false, revision: '100:1', name: 'Updated school', logoUrl: 'public/assets/new-logo.png',

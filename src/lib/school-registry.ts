@@ -1,5 +1,6 @@
 import { normalizeAssetReference } from '../../shared/asset-reference.mjs';
 import { normalizeSchoolType } from '../../shared/school-type.mjs';
+import { isRegistrationDate, normalizeSchoolBadges } from '../../shared/school-badges.mjs';
 
 declare const firebase: any;
 
@@ -41,7 +42,13 @@ export interface SchoolRegistration {
   /** Educational levels offered; absent legacy values are treated as ES. */
   schoolType?: string;
   projectName?: string;
+  /** Optional meaning or description of projectName, shown below it on sign-in. */
+  projectNameMeaning?: string;
   tagline?: string;
+  /** YYYY-MM-DD; orders the public school directory oldest first. */
+  registeredAt?: string;
+  /** Badge IDs from shared/school-badges.mjs, set by a Developer. */
+  badges?: string[];
   colorGradientTag?: string;
   logoUrl: string;
   videoUrl: string;
@@ -212,8 +219,18 @@ function sameJsonValue(left: unknown, right: unknown): boolean {
     );
 }
 
+/**
+ * Display-only fields are cleaned rather than validated: one malformed badge
+ * list or date must never hide the whole school directory.
+ */
 function normalizedSchool(school: RegisteredSchool): RegisteredSchool {
-  return { ...school, schoolType: normalizeSchoolType(school.schoolType)! };
+  const result: RegisteredSchool = { ...school, schoolType: normalizeSchoolType(school.schoolType)! };
+  const meaning = typeof school.projectNameMeaning === "string" ? school.projectNameMeaning.trim().slice(0, 160) : "";
+  if (meaning) result.projectNameMeaning = meaning; else delete result.projectNameMeaning;
+  if (isRegistrationDate(school.registeredAt)) result.registeredAt = school.registeredAt; else delete result.registeredAt;
+  const badges = normalizeSchoolBadges(school.badges);
+  if (badges.length) result.badges = badges; else delete result.badges;
+  return result;
 }
 
 export function getActiveSchool(): RegisteredSchool {

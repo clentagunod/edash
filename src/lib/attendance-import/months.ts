@@ -15,6 +15,25 @@ export function canonicalAttendanceMonth(value: unknown): string {
   return ATTENDANCE_MONTHS.find(([abbreviation, name]) => key === abbreviation.toLowerCase() || key === name.toLowerCase())?.[0] || '';
 }
 
+const TEMPLATE_SHEET = /\b(?:template|blank|sample|instructions?|guidelines?)\b/i;
+
+/** The one month a worksheet name refers to ("NOVEMBER", "SF2 Sept"), or '' when none or several. */
+function worksheetMonth(name: string): string {
+  const months = new Set((name.match(/[a-z]+/gi) || []).map(canonicalAttendanceMonth).filter(Boolean));
+  return months.size === 1 ? [...months][0] : '';
+}
+
+/**
+ * The worksheet to preselect. SF2 workbooks often keep one sheet per month plus
+ * a blank "Template"; prefer the sheet named for the chosen month, otherwise the
+ * first sheet that is not a template.
+ */
+export function preferredSf2Worksheet(names: readonly string[], month: string): number {
+  const named = month === 'auto' ? -1 : names.findIndex(name => worksheetMonth(name) === month);
+  if (named >= 0) return named;
+  return Math.max(0, names.findIndex(name => !TEMPLATE_SHEET.test(name)));
+}
+
 /** All aliases are reviewed so a hidden conflicting legacy value cannot be overwritten silently. */
 export function attendanceMonthValues(attendance: unknown, month: string): Record<keyof Counts, string[]> {
   const source = attendanceObject(attendance);

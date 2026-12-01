@@ -24,6 +24,7 @@ import { gradeTermsForCount } from './academic-grades';
 import { getSchoolStructureConfig } from './school-structure-store';
 import { hasProgramTag } from './learner-configuration';
 import { learnerProgramMatches } from './school-structure-config';
+import { resetForSucceedingYear } from './learner-progression';
 
 /**
  * ============================================================================
@@ -2364,12 +2365,14 @@ export async function fsPromoteLearner(sourceSchoolYear, targetSchoolYear, learn
         && fsNormalizeValue_(assignment.section) === fsNormalizeValue_(sourceLearner.section))) {
         throw new Error("You can only promote learners in your assigned sections.");
       }
+      // Nutrition, reading, math and grade profiles, attendance and comments
+      // belong to the source year; program tags and identity carry over.
+      const carried = resetForSucceedingYear({ ...sourceLearner, ...updatedLearner });
       const promotedRecord = {
-        ...sourceLearner,
-        ...updatedLearner,
-        ...fsCanonicalLearner_({ ...sourceLearner, ...updatedLearner }),
+        ...carried,
+        ...fsCanonicalLearner_(carried),
         learnerId: id,
-        name: fsLearnerName_({ ...sourceLearner, ...updatedLearner }),
+        name: fsLearnerName_(carried),
         schoolYear: targetYear,
         gradeLevel: targetGrade,
         section: targetSection,

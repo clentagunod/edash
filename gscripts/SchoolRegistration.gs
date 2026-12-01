@@ -21,6 +21,10 @@ var EDASH_REGISTRATION_HEADERS = [
   'registrationId', 'requestId', 'submittedAt', 'status'
 ].concat(EDASH_PROFILE_FIELDS).concat(['schoolType']).concat([
   'driveSharingConfirmedAt', 'privacyAcknowledgedAt', 'privacyPolicyUrl', 'schoolProfileJson'
+]).concat([
+  // Added after launch. Columns added later always go last, so an existing
+  // Registrations sheet only needs these headers appended after schoolProfileJson.
+  'projectNameMeaning'
 ]);
 
 function onOpen() {
@@ -212,6 +216,8 @@ function edashSubmitProfile_(requests, registrations, found, payload) {
   EDASH_PROFILE_FIELDS.forEach(function (field) {
     values[field] = edashText_(fields[field], field, limits[field] || 160, optional.indexOf(field) < 0);
   });
+  // Optional: what the workspace (project) name stands for, e.g. an acronym's meaning.
+  values.projectNameMeaning = edashText_(fields.projectNameMeaning, 'projectNameMeaning', 160, false);
   ['schoolEmail', 'headEmail', 'contactEmail'].forEach(function (field) { values[field] = edashEmail_(values[field], field); });
   if (values.officialSchoolId !== found.request.schoolId) edashReject_(400, 'The DepEd school ID must match your invitation. Contact the E-Dash team to correct it.');
   if (!/^#[0-9a-f]{6}$/i.test(values.colorGradientTag)) edashReject_(400, 'Choose a valid school brand color.');
@@ -223,7 +229,7 @@ function edashSubmitProfile_(requests, registrations, found, payload) {
   var registrationId = 'REG-' + Utilities.getUuid();
   var profile = {
     name: values.name, nickname: values.nickname, schoolType: schoolType, projectName: values.projectName,
-    tagline: values.tagline, colorGradientTag: values.colorGradientTag,
+    projectNameMeaning: values.projectNameMeaning, tagline: values.tagline, colorGradientTag: values.colorGradientTag,
     schoolInfo: { id: values.officialSchoolId, region: values.region, divisionOffice: values.divisionOffice,
       district: values.district, schoolAddr: values.schoolAddr, email: values.schoolEmail,
       contactNumber: values.contactNumber, fbPage: values.fbPage, motto: values.motto },

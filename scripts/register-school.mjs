@@ -6,6 +6,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { normalizeAssetReference } from "../shared/asset-reference.mjs";
 import { normalizeSchoolType, SCHOOL_TYPES } from "../shared/school-type.mjs";
+import { isRegistrationDate, normalizeSchoolBadges, SCHOOL_BADGE_IDS, todayRegistrationDate } from "../shared/school-badges.mjs";
 
 function option(name, fallback = "") {
   const index = process.argv.indexOf(`--${name}`);
@@ -50,6 +51,16 @@ export function validateRegistration(value) {
   const tagline = value.tagline === undefined ? "" : value.tagline;
   if (value.projectName !== undefined && (typeof value.projectName !== "string" || value.projectName.length > 120)) {
     throw new Error("projectName must be a string of at most 120 characters.");
+  }
+  if (value.projectNameMeaning !== undefined && (typeof value.projectNameMeaning !== "string" || value.projectNameMeaning.length > 160)) {
+    throw new Error("projectNameMeaning must be a string of at most 160 characters.");
+  }
+  if (value.registeredAt !== undefined && !isRegistrationDate(value.registeredAt)) {
+    throw new Error("registeredAt must be a real date written as YYYY-MM-DD, for example 2025-06-16.");
+  }
+  if (value.badges !== undefined && (!Array.isArray(value.badges)
+    || normalizeSchoolBadges(value.badges).length !== value.badges.length)) {
+    throw new Error(`badges must be a list of known badge IDs: ${SCHOOL_BADGE_IDS.join(", ")}.`);
   }
   if (!name || name.length > 120) throw new Error("name is required and must be at most 120 characters.");
   if (!nickname || nickname.length > 64) throw new Error("nickname is required and must be at most 64 characters.");
@@ -120,6 +131,8 @@ export function validateRegistration(value) {
     nickname,
     ...(value.schoolType === undefined ? {} : { schoolType }),
     ...(value.projectName === undefined ? {} : { projectName: value.projectName.trim() }),
+    ...(value.projectNameMeaning === undefined ? {} : { projectNameMeaning: value.projectNameMeaning.trim() }),
+    ...(value.badges === undefined ? {} : { badges: normalizeSchoolBadges(value.badges) }),
     ...(value.tagline === undefined ? {} : { tagline: tagline.trim() }),
     ...(value.colorGradientTag === undefined ? {} : { colorGradientTag }),
     logoUrl,
@@ -162,9 +175,14 @@ function mergeJsonFields(existing, updates) {
   return result;
 }
 
-export function buildSchoolDocument(registration, existingDocument, serverTimestamp) {
+export function buildSchoolDocument(registration, existingDocument, serverTimestamp, now = new Date()) {
   const document = mergeJsonFields(existingDocument, registration);
   document.enabled = true;
+  // The school directory lists schools oldest first. A brand-new school gets
+  // today's date. An existing school keeps its date (or stays undated until a
+  // Developer sets it), so re-running this script never makes it look newest.
+  const isNew = !existingDocument || Object.keys(existingDocument).length === 0;
+  if (isNew && !isRegistrationDate(document.registeredAt)) document.registeredAt = todayRegistrationDate(now);
   document.updatedAt = serverTimestamp;
   if (registration.schoolHead !== undefined) {
     document.schoolHead = mergeJsonFields(existingDocument.schoolHead || {}, registration.schoolHead);

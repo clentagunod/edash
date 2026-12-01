@@ -202,6 +202,37 @@ describe('Google Sheets school onboarding', () => {
     expect(app.sheets.get('Registrations').data[0].filter((header: string) => header === 'schoolType')).toHaveLength(1);
   });
 
+  it('stores the workspace name meaning in the last column and in the profile JSON', () => {
+    const app = setup(); app.call('submitSchoolRegistration', initial); const token = app.invite();
+    const meaning = 'Electronic Data and Analytics Dashboard';
+    expect(app.call('submitCompleteSchoolRegistration', {
+      token, fields: { ...fields, projectName: 'E-Dash', projectNameMeaning: ` ${meaning} ` }, driveSharingConfirmed: true, privacyAcknowledged: true,
+    }).ok).toBe(true);
+    const headers = app.sheets.get('Registrations').data[0];
+    expect(headers[headers.length - 1]).toBe('projectNameMeaning');
+    expect(headers[headers.length - 2]).toBe('schoolProfileJson');
+    expect(app.records('Registrations')[0].projectNameMeaning).toBe(meaning);
+    expect(JSON.parse(app.records('Registrations')[0].schoolProfileJson).projectNameMeaning).toBe(meaning);
+  });
+
+  it('accepts a registration without a workspace name meaning and rejects an overlong one', () => {
+    const app = setup(); app.call('submitSchoolRegistration', initial); const token = app.invite();
+    const payload = { token, driveSharingConfirmed: true, privacyAcknowledged: true };
+    expect(app.call('submitCompleteSchoolRegistration', { ...payload, fields: { ...fields, projectNameMeaning: 'x'.repeat(161) } }).status).toBe(400);
+    expect(app.call('submitCompleteSchoolRegistration', { ...payload, fields }).ok).toBe(true);
+    expect(JSON.parse(app.records('Registrations')[0].schoolProfileJson).projectNameMeaning).toBe('');
+  });
+
+  it('refuses a Registrations sheet created before the meaning column until that column is appended', () => {
+    const app = setup(); app.call('submitSchoolRegistration', initial); const token = app.invite();
+    const sheet = app.sheets.get('Registrations');
+    sheet.data[0] = sheet.data[0].slice(0, -1); // A sheet initialized by the previous script version.
+    const payload = { token, fields, driveSharingConfirmed: true, privacyAcknowledged: true };
+    expect(app.call('submitCompleteSchoolRegistration', payload)).toMatchObject({ status: 503, code: 'REGISTRATION_SHEET_SCHEMA_MISMATCH' });
+    sheet.data[0].push('projectNameMeaning'); // The manual step from SCHOOL_REGISTRATION_SETUP.md.
+    expect(app.call('submitCompleteSchoolRegistration', payload).ok).toBe(true);
+  });
+
   it('neutralizes spreadsheet formula injection and recovers a partially updated request', () => {
     const app = setup(); app.call('submitSchoolRegistration', initial); const token = app.invite();
     const payload = { token, fields: { ...fields, motto: '=IMPORTXML("https://example.com")' }, driveSharingConfirmed: true, privacyAcknowledged: true };

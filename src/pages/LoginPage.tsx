@@ -43,6 +43,7 @@ export default function LoginPage() {
     const schoolTagline = container?.querySelector<HTMLParagraphElement>('#loginSchoolTagline');
     const schoolLabel = container?.querySelector<HTMLDivElement>('.login-brand-text .eyebrow');
     const projectName = container?.querySelector<HTMLDivElement>('#loginProjectName');
+    const projectMeaning = container?.querySelector<HTMLDivElement>('#loginProjectMeaning');
     const footer = container?.querySelector<HTMLParagraphElement>('.site-footer p');
     const media = container?.querySelector<HTMLElement>('#loginSchoolMedia');
     const changeSchoolButton = container?.querySelector<HTMLButtonElement>('#changeSchoolBtn');
@@ -62,6 +63,12 @@ export default function LoginPage() {
     }
     if (schoolLabel) schoolLabel.textContent = 'Your school workspace';
     if (projectName) projectName.textContent = school.projectName?.trim() || school.nickname?.trim() || school.name;
+    if (projectMeaning) {
+      // The meaning describes the workspace name, so it needs one to describe.
+      const meaning = school.projectName?.trim() ? school.projectNameMeaning?.trim() || '' : '';
+      projectMeaning.textContent = meaning;
+      projectMeaning.hidden = !meaning;
+    }
     if (image && fallbackIcon) {
       image.style.display = schoolLogoUrl ? '' : 'none';
       fallbackIcon.style.display = schoolLogoUrl ? 'none' : 'block';

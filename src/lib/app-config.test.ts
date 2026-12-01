@@ -586,6 +586,14 @@ describe('Promotion access setting', () => {
       unrelatedField: 'preserved',
       teacherComments: ['Source term 1', 'Source term 2', 'Source term 3'],
       attendance: { classDays: { Aug: '22' }, daysPresent: { Aug: '20' }, daysAbsent: { Aug: '2' } },
+      bosyHeight: '120', bosyNutritionalStatus: 'Normal', bosyCRLA: 'Grade Ready', eosyRMA: 'Low Emerging',
+      english: '90', customSubject: '88', gradesByTerm: { quarter1: { english: '90', customSubject: '88' } },
+      is4Ps: true, programTags: ['program_bus'],
+    };
+    // A new school year starts without the source year's profiles and report card.
+    const freshYear = {
+      teacherComments: ['', '', ''], attendance: { classDays: {}, daysPresent: {}, daysAbsent: {} },
+      bosyHeight: '', bosyNutritionalStatus: '', bosyCRLA: '', eosyRMA: '', english: '', customSubject: '', gradesByTerm: '',
     };
     const sourceRef = {
       get: vi.fn().mockResolvedValue({ exists: true, data: () => sourceLearner }),
@@ -657,8 +665,9 @@ describe('Promotion access setting', () => {
         age: 8,
         guardian: 'Updated parent',
         firstName: 'Avery',
-        teacherComments: ['New term 1', '', ''],
-        attendance: { classDays: {}, daysPresent: {}, daysAbsent: {} },
+        ...freshYear,
+        is4Ps: true,
+        programTags: ['program_bus'],
         unrelatedField: 'preserved',
         enrollmentStatus: 'ACTIVE',
         eosyStatus: '',
@@ -697,8 +706,8 @@ describe('Promotion access setting', () => {
       });
       expect(transaction.set).toHaveBeenLastCalledWith(targetRef, expect.objectContaining({
         gradeLevel: 'Grade 2',
-        teacherComments: sourceLearner.teacherComments,
-        attendance: sourceLearner.attendance,
+        ...freshYear,
+        programTags: ['program_bus'],
         progressionType: 'retention',
         progressionSourceSchoolYear: '2030-2031',
       }));

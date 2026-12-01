@@ -54,7 +54,7 @@ describe('Developer Console school information', () => {
 
   it('edits registration fields while preserving unexposed metadata and revision', async () => {
     await act(async () => root.render(<DeveloperConsoleWorkspace />));
-    expect(container.querySelectorAll('fieldset').length).toBe(7);
+    expect(container.querySelectorAll('fieldset').length).toBe(8); // Includes the Badges section.
     expect((container.querySelector('input[name="schoolInfo.id"]') as HTMLInputElement).value).toBe('001234');
     expect(container.querySelector('#developerSchoolSelect')?.textContent).toContain('Other School (other-school) — Disabled');
     act(() => changeInput(container.querySelector('input[name="schoolInfo.district"]')!, 'New district'));
@@ -64,6 +64,33 @@ describe('Developer Console school information', () => {
     }));
     expect(container.textContent).toContain('School information saved.');
     expect(button('Save school information').disabled).toBe(true);
+  });
+
+  it('adds and removes badges with a preview of each medal and saves them in catalog order', async () => {
+    vi.mocked(developerConsoleListSchools).mockResolvedValue([{ ...school, badges: ['verified'] }, otherSchool]);
+    await act(async () => root.render(<DeveloperConsoleWorkspace />));
+    const badge = (id: string) => container.querySelector<HTMLInputElement>(`input[name="badges"][value="${id}"]`)!;
+    expect(container.querySelectorAll('input[name="badges"]')).toHaveLength(15);
+    expect(badge('verified').checked).toBe(true);
+    expect(badge('top-performer').closest('label')?.querySelector('svg.school-badge-medal')).not.toBeNull();
+    expect(badge('top-performer').closest('label')?.textContent).toContain('Completed learner data encoding quickly');
+    act(() => badge('top-performer').click());
+    act(() => badge('newcomer').click());
+    act(() => badge('verified').click());
+    await act(async () => button('Save school information').click());
+    expect(developerConsoleUpdateSchool).toHaveBeenCalledWith(expect.objectContaining({ badges: ['newcomer', 'top-performer'] }));
+  });
+
+  it('saves the registration date and workspace name meaning', async () => {
+    await act(async () => root.render(<DeveloperConsoleWorkspace />));
+    const meaning = container.querySelector<HTMLInputElement>('input[name="projectNameMeaning"]')!;
+    expect(meaning.maxLength).toBe(160);
+    act(() => changeInput(meaning, 'Electronic Data and Analytics Dashboard'));
+    act(() => changeInput(container.querySelector<HTMLInputElement>('input[name="registeredAt"]')!, '2024-06-03'));
+    await act(async () => button('Save school information').click());
+    expect(developerConsoleUpdateSchool).toHaveBeenCalledWith(expect.objectContaining({
+      projectNameMeaning: 'Electronic Data and Analytics Dashboard', registeredAt: '2024-06-03',
+    }));
   });
 
   it('retains unsaved school changes when a school switch is declined', async () => {
