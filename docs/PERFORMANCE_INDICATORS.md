@@ -1,6 +1,6 @@
 # Performance Indicators
 
-The Dashboard opens in **Learner Overview**. **Performance Indicator** is a second view available to every dashboard role, including the public visitor session. The administrator manages it in **Admin Console → Performance Indicators**.
+The Dashboard opens in **Learner Overview**. **Performance Indicators** is a second view available to every dashboard role, including the public visitor session. The administrator manages it in **Admin Console → Performance Indicators**.
 
 ## Storage and permissions
 

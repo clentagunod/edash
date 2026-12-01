@@ -9,7 +9,7 @@ import PerformanceIndicatorOverview from './PerformanceIndicatorOverview';
 import DashboardModes from './DashboardModes';
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
-describe('Performance Indicator dashboard', () => {
+describe('Performance Indicators dashboard', () => {
   let root: Root, host: HTMLDivElement, config: PerformanceConfig;
   beforeEach(() => {
     mocks.config.schoolType = 'ES';
@@ -82,6 +82,61 @@ describe('Performance Indicator dashboard', () => {
     await act(async () => host.querySelector<HTMLButtonElement>('[role="alert"] button')!.click());
     expect(host.querySelector('[role="alert"]')).toBeNull();
     expect(host.querySelectorAll('.pi-chart-card')).toHaveLength(12);
+  });
+  it('is titled Performance Indicators in the overview and the dashboard tab', async () => {
+    document.body.insertAdjacentHTML('beforeend', '<section id="learnerOverviewPanel"></section><section id="performanceIndicatorPanel" hidden></section>');
+    await act(async () => root.render(<><PerformanceIndicatorOverview config={config} /><DashboardModes /></>));
+    expect(host.querySelector('.pi-overview-heading h2')?.textContent).toBe('Performance Indicators');
+    expect(host.querySelector('[data-mode="performance"]')?.textContent).toBe('Performance Indicators');
+  });
+  it('summarizes how many indicators improved, declined, or held steady in the latest year', async () => {
+    await act(async () => root.render(<PerformanceIndicatorOverview config={config} />));
+    const summary = host.querySelector('[aria-label="Latest school year summary"]')!;
+    expect(summary.querySelector('[data-summary="improved"] strong')?.textContent).toBe('1');
+    expect(summary.querySelector('[data-summary="declined"] strong')?.textContent).toBe('0');
+    expect(summary.querySelector('[data-summary="steady"] strong')?.textContent).toBe('1');
+    expect(summary.querySelector('[data-summary="missing"] strong')?.textContent).toBe('10');
+  });
+  it('zooms a chart from the side button into a full-screen dialog and restores focus on Escape', async () => {
+    await act(async () => root.render(<PerformanceIndicatorOverview config={config} />));
+    const zoom = host.querySelector<HTMLButtonElement>('[aria-label="Zoom Graduation Rate chart"]')!;
+    expect(zoom).not.toBeNull();
+    expect(zoom.closest('.pi-chart-heading')).not.toBeNull();
+    await act(async () => zoom.click());
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+    expect(dialog.getAttribute('aria-modal')).toBe('true');
+    expect(dialog.getAttribute('aria-label')).toBe('Graduation Rate, zoomed');
+    expect(dialog.querySelector('h3')?.textContent).toBe('Graduation Rate');
+    expect(dialog.querySelectorAll('.pi-chart-bar-group')).toHaveLength(5);
+    expect(dialog.querySelector('[aria-label^="Zoom"]')).toBeNull();
+    expect(document.body.style.overflow).toBe('hidden');
+    expect(document.activeElement).toBe(dialog.querySelector('.graph-fullscreen-close'));
+    await act(async () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.body.style.overflow).toBe('');
+    expect(document.activeElement).toBe(zoom);
+  });
+  it('zooms when the chart itself is clicked and closes from the backdrop', async () => {
+    await act(async () => root.render(<PerformanceIndicatorOverview config={config} />));
+    await act(async () => host.querySelectorAll<SVGElement>('.pi-bar-chart')[6].dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+    expect(dialog.querySelector('h3')?.textContent).toBe('Drop Out Rate');
+    await act(async () => dialog.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+  it('keeps a zoomed chart open and current when live data moves the year window', async () => {
+    let push: (value: PerformanceConfig) => void;
+    mocks.subscribe.mockImplementation(onValue => { push = onValue; onValue(config); return mocks.unsubscribe; });
+    await act(async () => root.render(<PerformanceIndicatorOverview />));
+    await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Zoom Graduation Rate chart"]')!.click());
+    const next: PerformanceConfig = { ...config, configurations: { ...config.configurations, '2026-2027': { indicators: { graduation: { numerator: 49, denominator: 50 } } } } };
+    await act(async () => push(next));
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+    expect(dialog).not.toBeNull();
+    expect(dialog.querySelector('.pi-chart-metric strong')?.textContent).toBe('98.00%');
+    expect(host.querySelectorAll('.pi-chart-card')).toHaveLength(12);
+    await act(async () => dialog.querySelector<HTMLButtonElement>('.graph-fullscreen-close')!.click());
+    expect(document.activeElement).toBe(host.querySelector('[aria-label="Zoom Graduation Rate chart"]'));
   });
   it('starts in Learner Overview and supports keyboard switching for every viewer', async () => {
     document.body.insertAdjacentHTML('beforeend', '<section id="learnerOverviewPanel">Existing learners</section><section id="performanceIndicatorPanel" hidden></section>');

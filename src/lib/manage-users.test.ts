@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import manageUsersMarkup from '../pages/markup/manage-users.htm?raw';
 
-const { mockGetSections } = vi.hoisted(() => ({ mockGetSections: vi.fn() }));
+const { mockGetSections, mockRenderProfileAvatar } = vi.hoisted(() => ({ mockGetSections: vi.fn(), mockRenderProfileAvatar: vi.fn() }));
 
 vi.mock('./shell', () => ({
   appPageHref: vi.fn(),
@@ -9,6 +9,7 @@ vi.mock('./shell', () => ({
   escapeHtml: (value: unknown) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
   }[character])),
+  renderProfileAvatar: mockRenderProfileAvatar,
   renderShell: vi.fn(),
   setButtonLoading: vi.fn(),
   showToast: vi.fn(),
@@ -61,6 +62,23 @@ describe('Manage Users account roles', () => {
     expect(document.querySelector('[data-edit="dev"], [data-delete="dev"], input[value="dev"]')).toBeNull();
     expect(document.querySelector('[data-edit="admin"]')).not.toBeNull();
     MU.users = [];
+  });
+
+  it('shows each user profile photo beside their name, falling back to initials for missing or unsafe photos', () => {
+    document.body.innerHTML = '<table><tbody id="usersTableBody"></tbody></table>';
+    mockRenderProfileAvatar.mockClear();
+    renderUsersTable([
+      { userId: 'ana', name: 'Ana Cruz', email: 'ana@example.test', role: 'Teacher', status: 'Active', photoURL: 'https://images.test/ana.jpg' },
+      { userId: 'ben', name: 'Ben Reyes', email: 'ben@example.test', role: 'Registrar', status: 'Active' },
+      { userId: 'cy', name: 'Cy Lim', email: 'cy@example.test', role: 'Teacher', status: 'Invited', photoURL: 'javascript:alert(1)' },
+    ]);
+    const avatars = document.querySelectorAll('#usersTableBody .directory-user-avatar');
+    expect(avatars).toHaveLength(3);
+    expect(avatars[0].closest('td')?.classList.contains('cell-name')).toBe(true);
+    expect(avatars[0].nextElementSibling?.textContent).toBe('Ana Cruz');
+    expect(mockRenderProfileAvatar).toHaveBeenCalledWith(avatars[0], 'https://images.test/ana.jpg', 'ana@example.test');
+    expect(mockRenderProfileAvatar).toHaveBeenCalledWith(avatars[1], '', 'ben@example.test');
+    expect(mockRenderProfileAvatar).toHaveBeenCalledWith(avatars[2], '', 'cy@example.test');
   });
 });
 

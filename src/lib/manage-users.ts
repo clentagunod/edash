@@ -1,5 +1,5 @@
 // @ts-nocheck -- ported from the original site; behavior preserved, not yet fully typed.
-import { appPageHref, clearButtonLoading, escapeHtml, renderShell, setButtonLoading, showToast } from './shell';
+import { appPageHref, clearButtonLoading, escapeHtml, renderProfileAvatar, renderShell, setButtonLoading, showToast } from './shell';
 import { restoreFilterControls, rememberFilterControls } from './preference-runtime';
 import { LPSApi } from './sheets-api';
 import { APP_CONFIG, confirmDiscardChanges, formSnapshot, isSchoolAdmin, normalizeTeacherAssignmentsForStorage, storedAppProfile } from './app-config';
@@ -176,7 +176,7 @@ export function renderUsersTable(users) {
     return `
     <tr>
       <td><input class="row-select user-select" type="checkbox" value="${escapeHtml(u.userId)}" aria-label="Select ${escapeHtml(u.name)}" ${isCurrentUser ? "disabled title=\"You cannot remove your own account\"" : ""} /></td>
-      <td class="cell-name">${escapeHtml(u.name)}</td>
+      <td class="cell-name"><div class="directory-user"><span class="directory-user-avatar"></span><span>${escapeHtml(u.name)}</span></div></td>
       <td>${escapeHtml(u.email)}</td>
       <td>${escapeHtml(u.role)}</td>
       <td><span class="badge ${statusBadgeClass(u.status)}">${escapeHtml(u.status)}</span></td>
@@ -189,6 +189,12 @@ export function renderUsersTable(users) {
     </tr>`;
   }).join("");
 
+  tbody.querySelectorAll(".directory-user-avatar").forEach((element, index) => {
+    const user = users[index];
+    // Only https photo URLs are rendered; anything else falls back to initials.
+    const photoURL = /^https:\/\/[^\s]+$/i.test(user.photoURL || "") ? user.photoURL : "";
+    renderProfileAvatar(element, photoURL, user.email || user.name || "");
+  });
   tbody.querySelectorAll(".user-select").forEach((checkbox) => checkbox.addEventListener("change", () => {
     if (checkbox.checked) MU.selectedIds.add(checkbox.value);
     else MU.selectedIds.delete(checkbox.value);

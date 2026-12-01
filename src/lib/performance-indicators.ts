@@ -92,6 +92,13 @@ export function performanceVariance(config: PerformanceConfig, year: string, id:
   const previous = performanceRate(config.configurations[performanceYear(Number(year.slice(0, 4)) - 1)]?.indicators[id]);
   return rate === null || previous === null ? null : rate - previous;
 }
+export type PerformanceTrend = 'improved' | 'declined' | 'steady' | 'none';
+/** Whether a year-over-year change is good news, given the indicator's direction. Changes under 0.005 pp count as steady. */
+export function performanceTrend(variance: number | null, lowerIsBetter: boolean): PerformanceTrend {
+  if (variance === null) return 'none';
+  if (Math.abs(variance) < 0.005) return 'steady';
+  return (variance < 0) === lowerIsBetter ? 'improved' : 'declined';
+}
 export function formatPerformanceRate(rate: number | null) {
   return rate === null ? 'No data' : `${rate.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
 }

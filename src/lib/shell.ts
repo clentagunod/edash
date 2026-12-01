@@ -112,7 +112,7 @@ export function renderProfileAvatar(element, photoURL, email) {
   image.alt = "";
   image.loading = "lazy";
   image.referrerPolicy = "no-referrer";
-  const thumbnailSize = element.classList.contains("topbar-avatar") || element.classList.contains("audit-user-avatar") ? 96 : 192;
+  const thumbnailSize = element.classList.contains("topbar-avatar") || element.classList.contains("audit-user-avatar") || element.classList.contains("directory-user-avatar") ? 96 : 192;
   setCachedProfilePhotoSource(image, String(photoURL).replace(
     "/image/upload/",
     `/image/upload/c_fill,w_${thumbnailSize},h_${thumbnailSize},g_auto,q_auto,f_auto/`,

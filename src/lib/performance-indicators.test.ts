@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   emptyPerformanceConfig, formatPerformanceVariance, indicatorIdFromLabel, normalizePerformanceYear,
-  PERFORMANCE_INDICATORS, performanceIndicatorsForSchool, performanceLabels, performanceRate, performanceVariance, performanceYear,
+  PERFORMANCE_INDICATORS, performanceIndicatorsForSchool, performanceLabels, performanceRate, performanceTrend, performanceVariance, performanceYear,
   validatePerformanceConfig, visiblePerformanceYears,
 } from './performance-indicators';
 
@@ -82,5 +82,14 @@ describe('performance indicator configuration', () => {
     const config = emptyPerformanceConfig();
     for (let index = 0; index < 101; index++) config.configurations[performanceYear(1900 + index)] = { indicators: {} };
     expect(() => validatePerformanceConfig(config)).toThrow('At most 100');
+  });
+});
+
+describe('performanceTrend', () => {
+  it.each([
+    [2, false, 'improved'], [-2, false, 'declined'], [-2, true, 'improved'], [2, true, 'declined'],
+    [0.004, false, 'steady'], [-0.004, true, 'steady'], [null, false, 'none'],
+  ] as const)('classifies a %s pp change (lower is better: %s) as %s', (variance, lowerIsBetter, expected) => {
+    expect(performanceTrend(variance, lowerIsBetter)).toBe(expected);
   });
 });

@@ -2046,15 +2046,15 @@ body.dark-mode .dashboard-coverage-assignment { border-color: rgba(255,255,255,.
   .dashboard-coverage-list { grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); }
 }
 
-.audit-user { display: flex; align-items: center; gap: 10px; }
-.audit-user-avatar {
+.audit-user, .directory-user { display: flex; align-items: center; gap: 10px; }
+.audit-user-avatar, .directory-user-avatar {
   display: inline-flex; align-items: center; justify-content: center;
   width: 34px; height: 34px; flex: 0 0 34px; overflow: hidden; border-radius: 50%;
   background: var(--blue-100); color: var(--blue-700, #1d4ed8); font-size: 12px; font-weight: 700;
 }
-.audit-user-avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.audit-user-avatar[data-has-photo] { cursor: pointer; }
-.audit-user-avatar:focus-visible { outline: 2px solid var(--blue-600, #2563eb); outline-offset: 3px; }
+.audit-user-avatar img, .directory-user-avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.audit-user-avatar[data-has-photo], .directory-user-avatar[data-has-photo] { cursor: pointer; }
+.audit-user-avatar:focus-visible, .directory-user-avatar:focus-visible { outline: 2px solid var(--blue-600, #2563eb); outline-offset: 3px; }
 
 /* Personal workspace preferences: semantic tokens follow every theme. */
 .preferences-page .preferences-list { max-width: none; min-width: 0; gap: 24px; }
