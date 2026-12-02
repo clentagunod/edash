@@ -914,6 +914,7 @@ export async function fsDeleteUser(userId) {
       await fsSyncTeacherSectionLinks_(userId, { teacherAssignments: [] }, fsTeacherAssignmentsFromProfile_(profile.data()));
     }
     await LPSApi.deleteAuthUsers([userId]);
+    await ref.delete();
 
     fsInvalidateReadCaches_();
     fsAudit_("USER_DELETE", { sheet: "users", recordId: userId, oldValue: JSON.stringify(profile.data() || {}) });
