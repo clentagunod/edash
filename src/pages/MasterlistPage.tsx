@@ -1,10 +1,14 @@
 import LegacyPage from './LegacyPage';
-import html from './markup/masterlist.htm?raw';
+import markup from './markup/masterlist.htm?raw';
 import { requireAuth } from '../lib/auth';
 import { initLearnerListPage, refreshLearnersFromLive } from '../lib/learner-list';
 import { useState } from 'react';
 import StudentImportLauncher from '../components/StudentImportLauncher';
 import AttendanceImportLauncher from '../components/AttendanceImportLauncher';
+import { APP_CONFIG } from '../lib/app-config';
+import { dropoutTerms, localizeDropoutMarkup } from '../lib/dropout-terms';
+
+const html = localizeDropoutMarkup(markup, dropoutTerms(APP_CONFIG.schoolType));
 
 function refreshImportedLearners() { void refreshLearnersFromLive(); }
 

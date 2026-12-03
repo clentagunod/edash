@@ -6,6 +6,10 @@ import { collectLearnerCardFields, loadLearnerCardFields } from './learner-card-
 import { fsGetCardPrintingPreferences } from './firestore-api';
 import { collectDocumentStatusFields, renderDocumentStatusFields } from './document-status';
 import { collectTransferSchoolInputs, ensureTransferSchoolInputs, loadTransferSchoolInputs } from './learner-transfer';
+import { APP_CONFIG } from './app-config';
+import { dropoutStatusOption, dropoutTerms } from './dropout-terms';
+
+const DROPOUT = dropoutTerms(APP_CONFIG.schoolType);
 
 export let archiveEditorState = null;
 
@@ -22,7 +26,7 @@ export function ensureArchiveEditor() {
   notesField.replaceChildren();
   notesField.classList.add('document-status-fields');
   notesField.dataset.documentStatusFields = '';
-  form.querySelector('.field-grid').insertAdjacentHTML('beforeend', `<div class="field"><label for="archiveEnrollmentStatus">Enrollment status</label><select id="archiveEnrollmentStatus"><option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option></select></div><div class="field"><label for="archiveEosyStatus">EOSY status</label><select id="archiveEosyStatus"><option value="">Not recorded</option><option>Promoted</option><option>Retained</option><option>Dropped Out</option></select></div>`);
+  form.querySelector('.field-grid').insertAdjacentHTML('beforeend', `<div class="field"><label for="archiveEnrollmentStatus">Enrollment status</label><select id="archiveEnrollmentStatus"><option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option></select></div><div class="field"><label for="archiveEosyStatus">EOSY status</label><select id="archiveEosyStatus"><option value="">Not recorded</option><option>Promoted</option><option>Retained</option>${dropoutStatusOption(DROPOUT)}</select></div>`);
   renderDocumentStatusFields(form, {}, 'archive');
   ensureAnecdotalRecordsInput(form, true);
   organizeLearnerForm(form, true);
@@ -78,7 +82,7 @@ export function ensureArchiveEditor() {
 export async function openArchiveEditor(archive, schoolYear, record, reload) {
   ensureArchiveEditor();
   archiveEditorState = { archive, schoolYear, record, reload };
-  document.getElementById("archiveEditorTitle").textContent = archive === "dropout" ? "Edit Dropout Info record" : "Edit transfer record";
+  document.getElementById("archiveEditorTitle").textContent = archive === "dropout" ? `Edit ${DROPOUT.info} record` : "Edit transfer record";
   document.getElementById("archiveFirstName").value = record.firstName || "";
   document.getElementById("archiveMiddleName").value = record.middleName || "";
   document.getElementById("archiveLastName").value = record.lastName || "";
@@ -126,7 +130,7 @@ export async function deleteArchiveRecord(archive, schoolYear, record, reload) {
 
 export async function cancelLearnerMovement(archive, schoolYear, record, reload, button) {
   const learnerName = [record.firstName, record.middleName, record.lastName].filter(Boolean).join(" ") || record.learnerId || "this learner";
-  const movement = archive === "dropout" ? "dropout" : "transfer";
+  const movement = archive === "dropout" ? DROPOUT.movement : "transfer";
   if (!window.confirm(`Cancel this ${movement} for ${learnerName}?\n\nThe learner will return to the masterlist, and the movement/status fields will be reset.`)) return;
 
   setButtonLoading(button, "Restoring…");

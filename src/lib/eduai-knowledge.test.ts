@@ -51,6 +51,12 @@ describe('EduAI product guidance', () => {
     expect(guide).toContain('jump to the indexed component');
   });
 
+  it('explains the high school NLPA term for dropout records', () => {
+    const guide = buildEduAiProductGuide('Where is NLPA Info?', 'Registrar');
+    expect(guide).toContain('No Longer Participating in Learning Activities');
+    expect(guide).toContain('/pages/dropout');
+  });
+
   it('describes the Feedback page form and its route', () => {
     const guide = buildEduAiProductGuide('Where can I send feedback and how does the rating form work?', 'Teacher');
     expect(guide).toContain('/pages/feedback');

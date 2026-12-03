@@ -25,7 +25,8 @@ import EduAiSettingsDialog from './EduAiSettingsDialog';
 import EduAiMessageContent from './EduAiMessageContent';
 import EduAiProviderCatalog from './EduAiProviderCatalog';
 import { auth } from '../lib/firebase';
-import { storedAppProfile } from '../lib/app-config';
+import { APP_CONFIG, storedAppProfile } from '../lib/app-config';
+import { dropoutTerms } from '../lib/dropout-terms';
 import { getRegisteredSchools, getStoredSchool } from '../lib/school-registry';
 import {
   DEFAULT_EDUAI_SETTINGS,
@@ -495,7 +496,7 @@ export default function EduAiAssistant() {
                 <button type="button" onClick={() => setQuestion(['Developer', 'School Admin'].includes(context?.role || '')
                   ? 'How do I import students, and how is that different from restoring a tenant database backup?'
                   : context?.role === 'Registrar'
-                    ? 'What can I manage as a Registrar, and how do I record transfers or dropouts?'
+                    ? `What can I manage as a Registrar, and how do I record transfers or ${dropoutTerms(APP_CONFIG.schoolType).plural}?`
                     : 'What can I do with my assigned classes, and when can I use promotion or retention?')}>
                   {['Developer', 'School Admin'].includes(context?.role || '') ? 'Import students & backups' : context?.role === 'Registrar' ? 'Registrar workflows' : 'My teaching permissions'}
                 </button>

@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { subscribePerformanceConfig } from '../lib/performance-indicators-api';
 import { APP_CONFIG } from '../lib/app-config';
 import {
-  formatPerformanceRate, formatPerformanceVariance, PERFORMANCE_INDICATORS, performanceLabels,
+  formatPerformanceRate, formatPerformanceVariance, PERFORMANCE_INDICATORS, performanceIndicatorLabel, performanceLabels,
   performanceIndicatorsForSchool, performanceRate, performanceTrend, performanceVariance, performanceWindowBounds, performanceYear, visiblePerformanceYears,
   type PerformanceConfig, type PerformanceIndicatorId, type PerformanceTrend,
 } from '../lib/performance-indicators';
@@ -29,7 +29,7 @@ const ZOOM_ICON_PATH = 'M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5M3 8l6-6m12 6l-6-6M3
 function IndicatorChart({ config, id, years, onZoom, zoomed = false }: {
   config: PerformanceConfig; id: PerformanceIndicatorId; years: string[]; onZoom?: () => void; zoomed?: boolean;
 }) {
-  const definition = PERFORMANCE_INDICATORS.find(item => item.id === id)!;
+  const definition = { ...PERFORMANCE_INDICATORS.find(item => item.id === id)!, label: performanceIndicatorLabel(id, APP_CONFIG.schoolType) };
   const chartId = useId();
   const points = years.map(year => ({ year, entry: config.configurations[year]?.indicators[id], rate: performanceRate(config.configurations[year]?.indicators[id]) }));
   const latest = points[points.length - 1];

@@ -4,7 +4,7 @@ import { getPerformanceConfig, savePerformanceConfig } from '../lib/performance-
 import { APP_CONFIG } from '../lib/app-config';
 import {
   emptyPerformanceConfig, formatPerformanceRate, formatPerformanceVariance, MAX_PERFORMANCE_COUNT,
-  normalizePerformanceYear, PERFORMANCE_INDICATORS, PERFORMANCE_WINDOW_OPTIONS, performanceLabels,
+  normalizePerformanceYear, PERFORMANCE_WINDOW_OPTIONS, performanceIndicatorLabel, performanceLabels,
   performanceIndicatorsForSchool, performanceRate, performanceVariance, performanceYear, validatePerformanceConfig,
   type PerformanceConfig, type PerformanceEntry, type PerformanceIndicatorId, type PerformanceWindow,
 } from '../lib/performance-indicators';
@@ -144,7 +144,7 @@ export default function PerformanceIndicatorsPanel() {
         <p className="pi-muted">{importPreview.rows.filter(row => draft.configurations[row.year]?.indicators[row.id]).length} existing indicators will be {overwrite ? 'replaced' : 'kept'}. Other indicators and school years are preserved.</p>
         {importPreview.warnings.length > 0 && <details className="pi-import-warnings"><summary>{importPreview.warnings.length} import notices — review skipped or incomplete data</summary><ul>{importPreview.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul></details>}
         <div className="pi-table-scroll"><table className="data-table"><thead><tr><th>School year</th><th>Indicator</th><th>Numerator</th><th>Denominator</th><th>Rate</th></tr></thead><tbody>
-          {importPreview.rows.map(row => <tr key={`${row.year}/${row.id}`}><td>{row.year}</td><td>{PERFORMANCE_INDICATORS.find(item => item.id === row.id)?.label}</td><td>{row.entry.numerator}</td><td>{row.entry.denominator}</td><td>{formatPerformanceRate(performanceRate(row.entry))}</td></tr>)}
+          {importPreview.rows.map(row => <tr key={`${row.year}/${row.id}`}><td>{row.year}</td><td>{performanceIndicatorLabel(row.id, APP_CONFIG.schoolType)}</td><td>{row.entry.numerator}</td><td>{row.entry.denominator}</td><td>{formatPerformanceRate(performanceRate(row.entry))}</td></tr>)}
         </tbody></table></div>
         <div className="pi-actions"><button type="button" className="btn btn-primary" onClick={applyImport}>Apply to draft</button><button type="button" className="btn btn-secondary" onClick={() => setImportPreview(null)}>Cancel import</button></div>
       </section>}

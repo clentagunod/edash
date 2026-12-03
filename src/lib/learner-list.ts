@@ -4,7 +4,7 @@ import { LPSApi } from './sheets-api';
 import { getSelectedSchoolYear, initYearSwitcher } from './school-year';
 import { Icon } from './icons';
 import { collectTransferSchoolInputs, ensureTransferSchoolInputs, loadTransferSchoolInputs, updateTransferSchoolInputs } from './learner-transfer';
-import { canManageLearners, confirmDiscardChanges, formSnapshot, isSchoolAdmin, isTeacher, isVisitorSession, paginationPageNumbers, storedAppProfile, teacherAssignmentsForProfile } from './app-config';
+import { APP_CONFIG, canManageLearners, confirmDiscardChanges, formSnapshot, isSchoolAdmin, isTeacher, isVisitorSession, paginationPageNumbers, storedAppProfile, teacherAssignmentsForProfile } from './app-config';
 import { escapeHtml, formatAppDate, programBadges, renderShell, showToast } from './shell';
 import { DEMO_LEARNERS, isSheetsApiConfigured } from './demo-data';
 import { fsAddLearner, fsDeleteLearner, fsDeleteLearners, fsGetCardPrintingPreferences, fsGetGradeLevelGradingConfigurations, fsGetGradeTermCount, fsGetLearner, fsGetLearnerPage, fsGetProfileEditingConfiguration, fsSubscribeLearners } from './firestore-api';
@@ -22,6 +22,9 @@ import { getSchoolStructureConfig } from './school-structure-store';
 import { configuredExtraValue, hasProgramTag, mergeProgramTags } from './learner-configuration';
 import { assessmentGradeNumber, readingInstrumentForGrade } from './assessment-grades';
 import { tableLoadingRows } from "./loading-placeholders";
+import { displayLearnerStatus, dropoutStatusOption, dropoutTerms } from "./dropout-terms";
+
+const DROPOUT = dropoutTerms(APP_CONFIG.schoolType);
 
 /**
  * ============================================================================
@@ -939,6 +942,7 @@ export function filterDemoLearners() {
 function formatLearnerDetailValue(key, value) {
   if (value === null || value === undefined) return "";
   if (key === 'programTags' && Array.isArray(value)) return value.map(id => LL.programDefinitions.find(program => program.id === id)?.label || id).join(', ');
+  if (key === 'eosyStatus' || key === 'enrollmentStatus') return String(displayLearnerStatus(value, DROPOUT));
   if (key === 'sf10Email') return sf10EmailDetails(value).join(' · ') || 'No email details recorded';
   if (key === "gradesByTerm" && typeof value === "string") {
     try {
@@ -2256,7 +2260,7 @@ export function ensureLearnerStatusInputs() {
   const previous = enrollment.value;
   enrollment.innerHTML = '<option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option>';
   enrollment.value = ['INACTIVE', 'TRANSFERRED_OUT', 'DROPPED_OUT'].includes(previous) ? 'INACTIVE' : 'ACTIVE';
-  if (!document.getElementById('f_eosyStatus')) formGrid.insertAdjacentHTML('beforeend', '<div class="field"><label for="f_eosyStatus">EOSY status</label><select id="f_eosyStatus"><option value="">Not recorded</option><option>Promoted</option><option>Retained</option><option>Dropped Out</option></select></div>');
+  if (!document.getElementById('f_eosyStatus')) formGrid.insertAdjacentHTML('beforeend', `<div class="field"><label for="f_eosyStatus">EOSY status</label><select id="f_eosyStatus"><option value="">Not recorded</option><option>Promoted</option><option>Retained</option>${dropoutStatusOption(DROPOUT)}</select></div>`);
 }
 
 export function updateTransferVisibility() {

@@ -1,7 +1,7 @@
 // @ts-nocheck -- ported from the original site; behavior preserved, not yet fully typed.
 import { LPSApi } from './sheets-api';
 import { requireAuth } from './auth';
-import { paginationPageNumbers } from './app-config';
+import { APP_CONFIG, paginationPageNumbers } from './app-config';
 import { getSelectedSchoolYear, initYearSwitcher } from './school-year';
 import { Icon } from './icons';
 import { escapeHtml, formatAppDate, renderShell } from './shell';
@@ -9,13 +9,16 @@ import { debounce } from './learner-list';
 import { cancelLearnerMovement, deleteArchiveRecord, openArchiveEditor } from './archive-editor';
 import { compareLearnersBySurname, formatLearnerNameSurnameFirst } from './learner-sorting';
 import { tableLoadingRows } from "./loading-placeholders";
+import { displayLearnerStatus, dropoutTerms } from "./dropout-terms";
+
+const DROPOUT = dropoutTerms(APP_CONFIG.schoolType);
 
 export let dropoutRecords = [];
 export let dropoutPage = 1;
 export const DROPOUT_PAGE_SIZE = 15;
 
 export async function initDropout() {
-  renderShell("dropout", "Dropout Info");
+  renderShell("dropout", DROPOUT.info);
   window.dropoutSearch = "";
   const searchInput = document.getElementById("dropoutSearch");
   const gradeFilter = document.getElementById("dropoutGradeFilter");
@@ -30,7 +33,7 @@ export async function initDropout() {
 
 export async function loadDropout(schoolYear) {
   const body = document.getElementById("dropoutTableBody");
-  if (body) body.innerHTML = tableLoadingRows(7, "Loading dropout records…");
+  if (body) body.innerHTML = tableLoadingRows(7, `Loading ${DROPOUT.adjective} records…`);
 
   try {
     dropoutRecords = await LPSApi.getArchiveRecords("dropout", schoolYear);
@@ -48,7 +51,7 @@ export async function loadDropout(schoolYear) {
     dropoutPage = 1;
     renderDropout();
   } catch (error) {
-    if (body) body.innerHTML = `<tr><td colspan="7" class="state-row error">${escapeHtml(error.message || "Unable to load dropout records.")}</td></tr>`;
+    if (body) body.innerHTML = `<tr><td colspan="7" class="state-row error">${escapeHtml(error.message || `Unable to load ${DROPOUT.adjective} records.`)}</td></tr>`;
   }
 }
 
@@ -60,13 +63,13 @@ export function renderDropout() {
   const gender = String(document.getElementById("dropoutGenderFilter")?.value || "").trim().toLowerCase();
   const records = dropoutRecords.filter((record) => {
     const name = formatLearnerNameSurnameFirst(record);
-    const text = `${record.learnerId || ""} ${name} ${record.gradeLevel || ""} ${record.section || ""} ${record.gender || ""} ${record.eosyStatus || ""} ${record.dateAdded || ""}`.toLowerCase();
+    const text = `${record.learnerId || ""} ${name} ${record.gradeLevel || ""} ${record.section || ""} ${record.gender || ""} ${record.eosyStatus || ""} ${displayLearnerStatus(record.eosyStatus || "", DROPOUT)} ${record.dateAdded || ""}`.toLowerCase();
     return (!query || text.includes(query)) && (!grade || String(record.gradeLevel || "").trim().toLowerCase() === grade) && (!gender || String(record.gender || "").trim().toLowerCase() === gender);
   });
   const summary = document.getElementById("dropoutSummary");
-  if (summary) summary.innerHTML = `<div class="stat-pill"><strong>${dropoutRecords.length.toLocaleString()}</strong>Total dropouts</div><div class="stat-pill"><strong>${records.length.toLocaleString()}</strong>Showing</div><div class="stat-pill"><strong>${records.filter((record) => record.gender === "Male").length.toLocaleString()}</strong>Male</div><div class="stat-pill"><strong>${records.filter((record) => record.gender === "Female").length.toLocaleString()}</strong>Female</div>`;
+  if (summary) summary.innerHTML = `<div class="stat-pill"><strong>${dropoutRecords.length.toLocaleString()}</strong>${DROPOUT.total}</div><div class="stat-pill"><strong>${records.length.toLocaleString()}</strong>Showing</div><div class="stat-pill"><strong>${records.filter((record) => record.gender === "Male").length.toLocaleString()}</strong>Male</div><div class="stat-pill"><strong>${records.filter((record) => record.gender === "Female").length.toLocaleString()}</strong>Female</div>`;
   if (!records.length) {
-    body.innerHTML = `<tr><td colspan="7" class="state-row">No dropout students found.</td></tr>`;
+    body.innerHTML = `<tr><td colspan="7" class="state-row">${DROPOUT.empty}</td></tr>`;
     renderDropoutPagination(0);
     return;
   }
@@ -79,9 +82,9 @@ export function renderDropout() {
       <td class="cell-name">${escapeHtml(formatLearnerNameSurnameFirst(record, "—"))}</td>
       <td>${escapeHtml([record?.gradeLevel, record?.section].filter(Boolean).join(" · ") || "—")}</td>
       <td>${escapeHtml(record?.gender || "—")}</td>
-      <td><strong>${escapeHtml(record?.eosyStatus || record?.enrollmentStatus || "Dropped Out")}</strong></td>
+      <td><strong>${escapeHtml(displayLearnerStatus(record?.eosyStatus || record?.enrollmentStatus || DROPOUT.status, DROPOUT))}</strong></td>
       <td>${escapeHtml(formatAppDate(record?.dateAdded))}</td>
-      <td><div class="row-actions"><button class="icon-btn" type="button" title="Edit" aria-label="Edit dropout record" data-archive-edit="${escapeHtml(record.learnerId)}">${Icon.edit}</button><button class="icon-btn" type="button" title="Cancel dropout and return to masterlist" aria-label="Cancel dropout and return to masterlist" data-dropout-cancel="${escapeHtml(record.learnerId)}">${Icon.x}</button><button class="icon-btn danger" type="button" title="Delete" aria-label="Delete" data-archive-delete="${escapeHtml(record.learnerId)}">${Icon.trash}</button></div></td>
+      <td><div class="row-actions"><button class="icon-btn" type="button" title="Edit" aria-label="Edit ${DROPOUT.adjective} record" data-archive-edit="${escapeHtml(record.learnerId)}">${Icon.edit}</button><button class="icon-btn" type="button" title="Cancel ${DROPOUT.movement} and return to masterlist" aria-label="Cancel ${DROPOUT.movement} and return to masterlist" data-dropout-cancel="${escapeHtml(record.learnerId)}">${Icon.x}</button><button class="icon-btn danger" type="button" title="Delete" aria-label="Delete" data-archive-delete="${escapeHtml(record.learnerId)}">${Icon.trash}</button></div></td>
     </tr>
   `).join("");
   body.querySelectorAll("[data-archive-edit]").forEach((button) => button.addEventListener("click", () => {

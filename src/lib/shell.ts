@@ -15,6 +15,7 @@ import { applyUserPreferences } from './preference-runtime';
 import { setCachedProfilePhotoSource } from './profile-photo-cache';
 import { getSchoolStructureConfig } from './school-structure-store';
 import { initializeSchoolGradeOptions } from './school-grade-options';
+import { dropoutTerms } from './dropout-terms';
 
 /**
  * ============================================================================
@@ -26,6 +27,8 @@ import { initializeSchoolGradeOptions } from './school-grade-options';
  * and a call to renderShell("dashboard", "Dashboard").
  * ============================================================================
  */
+
+const DROPOUT = dropoutTerms(APP_CONFIG.schoolType);
 
 export const NAV_ITEMS = [
   { group: null, key: "dashboard", label: "Dashboard", icon: "dashboard", href: "dashboard.html" },
@@ -46,7 +49,7 @@ export const NAV_ITEMS = [
   { group: "Movement", key: "promotion", label: "Promotion", icon: "graduationCap", href: "promotion.html" },
   { group: "Movement", key: "retention", label: "Retention", icon: "rotateCcw", href: "retention.html" },
   { group: "Movement", key: "transfer-info", label: "Transfer Info", icon: "transfer", href: "transfer-info.html" },
-  { group: "Movement", key: "dropout", label: "Dropout Info", icon: "alertTriangle", href: "dropout.html" },
+  { group: "Movement", key: "dropout", label: DROPOUT.info, icon: "alertTriangle", href: "dropout.html", keywords: DROPOUT.searchKeywords },
   { group: "Printables", key: "student-card", label: PRINTABLES["student-card"].title, icon: "learnerCard", href: "student-card.html" },
   { group: "Printables", key: "good-moral", label: PRINTABLES["good-moral"].title, icon: "moralCertificate", href: "good-moral.html" },
   { group: "Printables", key: "certificate-of-enrollment", label: "Certificate of Enrollment", icon: "enrollmentCertificate", href: "certificate-of-enrollment.html" },

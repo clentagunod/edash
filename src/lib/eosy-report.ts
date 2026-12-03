@@ -1,13 +1,16 @@
 // @ts-nocheck -- ported from the original site; behavior preserved, not yet fully typed.
 import { LPSApi } from './sheets-api';
 import { requireAuth } from './auth';
-import { paginationPageNumbers } from './app-config';
+import { APP_CONFIG, paginationPageNumbers } from './app-config';
 import { getSelectedSchoolYear, initYearSwitcher } from './school-year';
 import { escapeHtml, renderShell } from './shell';
 import { compareProfileLearners, formatLearnerName, formatProfileLearnerName } from './learner-sorting';
 import { rememberFilterControls, restoreFilterControls } from './preference-runtime';
 import { initProfileSortControls } from './profile-list-sorting';
 import { tableLoadingRows } from "./loading-placeholders";
+import { displayLearnerStatus, dropoutTerms } from "./dropout-terms";
+
+const DROPOUT = dropoutTerms(APP_CONFIG.schoolType);
 
 export let EOSY_REPORT_DATA = null;
 export let EOSY_REPORT_PAGE = 1;
@@ -64,6 +67,6 @@ export function renderEosyReport() {
   EOSY_REPORT_PAGE = Math.min(EOSY_REPORT_PAGE, pageCount);
   const visible = rows.slice((EOSY_REPORT_PAGE - 1) * EOSY_REPORT_PAGE_SIZE, EOSY_REPORT_PAGE * EOSY_REPORT_PAGE_SIZE);
   document.getElementById("eosyResultCount").textContent = `${rows.length} learner${rows.length === 1 ? "" : "s"}`;
-  document.getElementById("eosyStatusTableBody").innerHTML = visible.length ? visible.map((learner) => `<tr><td>${escapeHtml(learner.learnerId || "—")}</td><td class="cell-name">${escapeHtml(formatProfileLearnerName(learner, "—"))}</td><td>${escapeHtml(learner.gradeLevel || "—")}</td><td>${escapeHtml(learner.section || "—")}</td><td><strong>${escapeHtml(learner.eosyStatus)}</strong></td></tr>`).join("") : `<tr><td colspan="5" class="state-row">No EOSY statuses recorded.</td></tr>`;
+  document.getElementById("eosyStatusTableBody").innerHTML = visible.length ? visible.map((learner) => `<tr><td>${escapeHtml(learner.learnerId || "—")}</td><td class="cell-name">${escapeHtml(formatProfileLearnerName(learner, "—"))}</td><td>${escapeHtml(learner.gradeLevel || "—")}</td><td>${escapeHtml(learner.section || "—")}</td><td><strong>${escapeHtml(displayLearnerStatus(learner.eosyStatus, DROPOUT))}</strong></td></tr>`).join("") : `<tr><td colspan="5" class="state-row">No EOSY statuses recorded.</td></tr>`;
   renderEosyPagination(rows.length, EOSY_REPORT_PAGE, (page) => { EOSY_REPORT_PAGE = page; renderEosyReport(); });
 }

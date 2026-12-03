@@ -9,6 +9,9 @@ import { fsGetReportsData, fsSubscribeLearners } from './firestore-api';
 import { initGraphEnhancements } from './graph-enhancements';
 import { compareGradeLevelLabels } from './grade-level-order';
 import { renderProgramDistribution } from './program-distribution';
+import { displayLearnerStatus, dropoutTerms } from './dropout-terms';
+
+const DROPOUT = dropoutTerms(APP_CONFIG.schoolType);
 
 export let REPORTS_DATA = null;
 export let EOSY_SORT_DESCENDING = false;
@@ -114,7 +117,7 @@ export function renderEosyStatusReport() {
   const pageCount = Math.max(1, Math.ceil(rows.length / EOSY_PAGE_SIZE));
   EOSY_PAGE = Math.min(EOSY_PAGE, pageCount);
   const pageRows = rows.slice((EOSY_PAGE - 1) * EOSY_PAGE_SIZE, EOSY_PAGE * EOSY_PAGE_SIZE);
-  body.innerHTML = pageRows.length ? pageRows.map((learner) => `<tr><td class="cell-name">${escapeHtml(learner.name || `${learner.firstName || ""} ${learner.lastName || ""}`)}</td><td>${escapeHtml(learner.gradeLevel || "—")}</td><td><strong>${escapeHtml(learner.eosyStatus)}</strong></td></tr>`).join("") : `<tr><td colspan="3" class="state-row">No EOSY statuses recorded.</td></tr>`;
+  body.innerHTML = pageRows.length ? pageRows.map((learner) => `<tr><td class="cell-name">${escapeHtml(learner.name || `${learner.firstName || ""} ${learner.lastName || ""}`)}</td><td>${escapeHtml(learner.gradeLevel || "—")}</td><td><strong>${escapeHtml(displayLearnerStatus(learner.eosyStatus, DROPOUT))}</strong></td></tr>`).join("") : `<tr><td colspan="3" class="state-row">No EOSY statuses recorded.</td></tr>`;
   renderEosyPagination(rows.length, pageCount);
 }
 

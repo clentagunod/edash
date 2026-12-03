@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const role = vi.hoisted(() => ({ value: 'School Admin' }));
+const schoolType = vi.hoisted(() => ({ value: 'ES' }));
 
 vi.mock('./app-config', () => ({
   APP_PAGE_PREFIX: 'pages/',
+  APP_CONFIG: { get schoolType() { return schoolType.value; } },
   isVisitorSession: () => false,
   isSchoolAdmin: () => role.value === 'School Admin',
   isDeveloper: () => role.value === 'Developer',
@@ -51,6 +53,26 @@ describe('global search', () => {
     document.body.innerHTML = '';
     vi.restoreAllMocks();
     window.history.replaceState({}, '', '/');
+  });
+
+  it.each(['nlpa', 'dropout', 'no longer participating'])('finds the high school NLPA page by searching %s', async query => {
+    schoolType.value = 'JHS';
+    vi.resetModules();
+    try {
+      const search = await import('./global-search');
+      setupTopbar();
+      search.mountGlobalSearch([{ key: 'dropout', label: 'NLPA Info', href: 'dropout.html', icon: 'alertTriangle', group: 'Movement', keywords: 'nlpa no longer participating in learning activities dropout dropped out' }]);
+      const input = document.getElementById('globalSearchInput') as HTMLInputElement;
+      input.value = query;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      const items = [...document.querySelectorAll<HTMLAnchorElement>('.global-search-item')];
+      expect(items[0]?.getAttribute('href')).toBe('/pages/dropout');
+      expect(items[0]?.textContent).toContain('NLPA Info');
+      expect(items.map(item => item.textContent).join(' ')).not.toMatch(/dropout/i);
+    } finally {
+      schoolType.value = 'ES';
+      vi.resetModules();
+    }
   });
 
   it('generates absolute extensionless links from nested routes', () => {

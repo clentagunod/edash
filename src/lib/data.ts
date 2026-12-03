@@ -4,6 +4,9 @@ import { requireAuth } from './auth';
 import { getSelectedSchoolYear, initYearSwitcher } from './school-year';
 import { APP_CONFIG, appSchoolFilePrefix, isTeacher } from './app-config';
 import { escapeHtml, formatAppDate, renderShell, showToast } from './shell';
+import { displayLearnerStatus, dropoutTerms } from './dropout-terms';
+
+const DROPOUT = dropoutTerms(APP_CONFIG.schoolType);
 
 export const DATA_PAGE_SIZE = 100;
 export const DATA_EXPORT_CONCURRENCY = 3;
@@ -47,7 +50,7 @@ export function initDataPage() {
   document.getElementById("downloadAllBtn").addEventListener("click", () => downloadData(true, "xls"));
   document.getElementById("downloadCsvBtn").addEventListener("click", () => downloadData(false, "csv"));
   document.getElementById("downloadTransferredOutBtn").addEventListener("click", () => downloadArchive("transferredOut", "Transferred-Out"));
-  document.getElementById("downloadDropoutBtn").addEventListener("click", () => downloadArchive("dropout", "Dropout Info"));
+  document.getElementById("downloadDropoutBtn").addEventListener("click", () => downloadArchive("dropout", DROPOUT.info));
   document.getElementById("dataExportCancelBtn").addEventListener("click", cancelDataExport);
   initYearSwitcher().then(() => loadDataRecords(getSelectedSchoolYear())).catch((error) => {
     const count = document.getElementById("dataRecordCount");
@@ -217,6 +220,7 @@ export function exportValue(record, key, schoolYear = "") {
   }
   if (key === "is4Ps" || key === "isIP" || key === "isSNED" || key === "isARAL" || key === "isMuslim") return record[key] ? "Yes" : "No";
   if (key === "dateAdded") return formatAppDate(record[key], "");
+  if (key === "eosyStatus" || key === "enrollmentStatus") return displayLearnerStatus(record[key] || record.extra?.[key] || "", DROPOUT);
   if (record[key] != null && record[key] !== "") return record[key];
   return record.extra?.[key] || "";
 }

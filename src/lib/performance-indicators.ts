@@ -1,4 +1,5 @@
 import { normalizeSchoolType } from '../../shared/school-type.mjs';
+import { dropoutTerms } from './dropout-terms';
 
 /** Workbook-compatible definitions. Counts are stored; rates are always derived. */
 export const PERFORMANCE_WINDOW_OPTIONS = [3, 5, 6, 9] as const;
@@ -20,7 +21,12 @@ export const PERFORMANCE_INDICATORS = [
 export type PerformanceIndicatorId = typeof PERFORMANCE_INDICATORS[number]['id'];
 /** Keep the complete catalog for validation and historical exports. */
 export function performanceIndicatorsForSchool(schoolType: unknown = 'ES') {
-  return PERFORMANCE_INDICATORS.filter(item => normalizeSchoolType(schoolType) === 'ES' || item.id !== 'kinderIntake');
+  return PERFORMANCE_INDICATORS.filter(item => normalizeSchoolType(schoolType) === 'ES' || item.id !== 'kinderIntake')
+    .map(item => ({ ...item, label: performanceIndicatorLabel(item.id, schoolType) }));
+}
+/** High schools report NLPA; the stored indicator id stays 'dropout'. */
+export function performanceIndicatorLabel(id: PerformanceIndicatorId, schoolType: unknown = 'ES'): string {
+  return id === 'dropout' ? dropoutTerms(schoolType).rate : PERFORMANCE_INDICATORS.find(item => item.id === id)!.label;
 }
 export interface PerformanceEntry {
   numerator: number | null;
@@ -74,7 +80,7 @@ export function performanceLabels(id: PerformanceIndicatorId, year: string, scho
     case 'survival': return [`${enrollment} (Grade 6)`, `Enrollment School Year ${cohort} (Kindergarten)`];
     case 'retention': return [`${enrollment} (Grade 1–Grade 6)`, `Enrollment School Year ${previous} (Kindergarten–Grade 5)`];
     case 'participation': return [`${enrollment} (Kindergarten–Grade 6)`, `${start} Barangay Population of 5–11 years old`];
-    case 'dropout': return [`Drop Outs School Year ${year}`, enrollment];
+    case 'dropout': return [`${dropoutTerms(schoolType).ratePopulation} School Year ${year}`, enrollment];
     case 'repetition': return [`Repeaters School Year ${year}`, enrollment];
     case 'enrollment': return [`Total Enrolment (All ages) based on October 31, ${start} Annual Enrolment`, 'Barangay or Sitio Population Ages youngest up to eldest age of the School Age Profile'];
     case 'failure': return [`Total Number of Failures (All Grades SY ${year})`, `Total Number of Enrollment (All Grades SY ${year})`];
@@ -158,5 +164,7 @@ export function visiblePerformanceYears(config: PerformanceConfig, end?: number)
 }
 export function indicatorIdFromLabel(value: unknown): PerformanceIndicatorId | null {
   const label = String(value ?? '').toLowerCase().replace(/[^a-z]/g, '').replace('repitition', 'repetition').replace('enrolment', 'enrollment');
+  // Files move between schools, so every school accepts both terms.
+  if (['nlpa', 'nlparate', 'nolongerparticipatinginlearningactivities', 'nolongerparticipatinginlearningactivitiesrate'].includes(label)) return 'dropout';
   return PERFORMANCE_INDICATORS.find(item => item.id.toLowerCase() === label || item.label.toLowerCase().replace(/[^a-z]/g, '') === label)?.id ?? null;
 }

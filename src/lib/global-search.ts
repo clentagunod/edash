@@ -11,10 +11,11 @@
  *
  * Keyboard: Ctrl/Cmd + K opens, Esc closes, ArrowUp/Down + Enter to select.
  */
-import { canViewGradesProfile, isDeveloper, isSchoolAdmin, isVisitorSession } from './app-config';
+import { APP_CONFIG, canViewGradesProfile, isDeveloper, isSchoolAdmin, isVisitorSession } from './app-config';
 import { appPagePath, canonicalPagePath } from './page-paths';
 import { Icon } from './icons';
 import { canAccessPrintable } from './printable-access';
+import { dropoutTerms } from './dropout-terms';
 
 /* ============================================================================
  * State (module singleton survives SPA route changes)
@@ -54,6 +55,8 @@ const ROLE_GATES = {
 function E(page, label, href, selector, icon, keywords = '', role = null) {
   return { page, label, href, selector: selector || null, icon: icon || null, keywords, role };
 }
+
+const DROPOUT = dropoutTerms(APP_CONFIG.schoolType);
 
 const CURATED = [
   /* ---- Dashboard ------------------------------------------------------- */
@@ -121,7 +124,7 @@ const CURATED = [
   E('Data', 'Download full masterlist', 'data.html', '#downloadAllBtn', 'download', 'export all learners excel'),
   E('Data', 'Download CSV', 'data.html', '#downloadCsvBtn', 'download', 'export csv'),
   E('Data', 'Download Transferred Out', 'data.html', '#downloadTransferredOutBtn', 'download', 'export transferred out'),
-  E('Data', 'Download Dropout Info', 'data.html', '#downloadDropoutBtn', 'download', 'export dropout info'),
+  E('Data', `Download ${DROPOUT.info}`, 'data.html', '#downloadDropoutBtn', 'download', `export dropout info ${DROPOUT.searchKeywords}`),
   E('Data', 'Refresh preview', 'data.html', '#dataRefreshBtn', 'chevronRight', 'refresh records'),
 
   /* ---- Statistics -------------------------------------------------------- */
@@ -133,7 +136,7 @@ const CURATED = [
 
   /* ---- EOSY Status Report ------------------------------------------------ */
   E('EOSY Status Report', 'Search learners', 'eosy-report.html', '#eosySearch', 'search', 'search lrn section'),
-  E('EOSY Status Report', 'Filter by EOSY status', 'eosy-report.html', '#eosyStatusFilter', 'search', 'status promoted retained dropped'),
+  E('EOSY Status Report', 'Filter by EOSY status', 'eosy-report.html', '#eosyStatusFilter', 'search', `status promoted retained dropped ${DROPOUT.searchKeywords}`),
   E('EOSY Status Report', 'Filter by grade level', 'eosy-report.html', '#eosyGradeFilter', 'search', 'grade filter'),
   E('EOSY Status Report', 'Sort A-Z', 'eosy-report.html', '#eosySortDirection', 'chevronRight', 'sort direction'),
   E('EOSY Status Report', 'EOSY table', 'eosy-report.html', '#eosyStatusTableBody', 'clipboard', 'statuses table'),
@@ -192,10 +195,10 @@ const CURATED = [
   E('Transfer Info', 'Transfer table', 'transfer-info.html', '#transferTableBody', 'transfer', 'records table'),
 
   /* ---- Dropout Info ------------------------------------------------------ */
-  E('Dropout Info', 'Search records', 'dropout.html', '#dropoutSearch', 'search', 'search lrn grade'),
-  E('Dropout Info', 'Filter by grade level', 'dropout.html', '#dropoutGradeFilter', 'search', 'grade'),
-  E('Dropout Info', 'Filter by sex', 'dropout.html', '#dropoutGenderFilter', 'search', 'gender'),
-  E('Dropout Info', 'Dropout table', 'dropout.html', '#dropoutTableBody', 'alertTriangle', 'records table'),
+  E(DROPOUT.info, 'Search records', 'dropout.html', '#dropoutSearch', 'search', `search lrn grade ${DROPOUT.searchKeywords}`),
+  E(DROPOUT.info, 'Filter by grade level', 'dropout.html', '#dropoutGradeFilter', 'search', `grade ${DROPOUT.searchKeywords}`),
+  E(DROPOUT.info, 'Filter by sex', 'dropout.html', '#dropoutGenderFilter', 'search', `gender ${DROPOUT.searchKeywords}`),
+  E(DROPOUT.info, `${DROPOUT.label} table`, 'dropout.html', '#dropoutTableBody', 'alertTriangle', `records table ${DROPOUT.searchKeywords}`),
 
   /* ---- Promotion / Retention --------------------------------------------- */
   E('Promotion', 'Search learners', 'promotion.html', '#promotionSearch', 'search', 'search lrn'),
@@ -596,7 +599,7 @@ export function mountGlobalSearch(navItems = []) {
     label: item.label,
     href: item.href,
     icon: item.icon,
-    keywords: item.group || '',
+    keywords: [item.group, item.keywords].filter(Boolean).join(' '),
     selector: null,
   }));
   const navHrefs = new Set(S.navEntries.map((entry) => entry.href));
