@@ -17,9 +17,9 @@ class Cancelled(ProvisionError):
 
 @dataclass(frozen=True)
 class Options:
-    mode: Literal["register", "tenant"]
+    mode: Literal["register", "tenant", "deploy"]
     project: str
-    source: Path
+    source: Path | None = None
     service_account: Path | None = None
     school_year: str = "2026-2027"
     deploy_rules: bool = False
@@ -27,6 +27,13 @@ class Options:
     admin_uid: str = ""
     admin_email: str = ""
     admin_name: str = "School Administrator"
+    kind: Literal["", "registry", "tenant"] = ""  # Deploy-only mode must name its target.
+    rules_file: Path | None = None
+    indexes_file: Path | None = None
+
+    @property
+    def target_kind(self) -> str:
+        return {"register": "registry", "tenant": "tenant"}.get(self.mode, self.kind)
 
 
 @dataclass(frozen=True)
@@ -51,7 +58,25 @@ class Plan:
             ("firestore:indexes", self.options.deploy_indexes),
         ) if enabled)
 
+    @property
+    def areas(self) -> tuple[str, ...]:
+        """Permission areas this plan needs."""
+        return tuple(name for name, enabled in (
+            ("documents", bool(self.documents)), ("rules", self.rules is not None), ("indexes", self.indexes is not None),
+        ) if enabled)
+
     def summary(self) -> str:
+        files = [f"  {name} file: {path or 'bundled'}" for name, path, used in (
+            ("Rules", self.options.rules_file, self.rules is not None),
+            ("Indexes", self.options.indexes_file, self.indexes is not None)) if used]
+        if self.options.mode == "deploy":
+            return "\n".join([
+                f"Mode: Deploy only ({self.options.kind})",
+                f"Project: {self.options.project} / (default) database",
+                "Policy: Replace published rules; create missing indexes; never delete indexes",
+                f"Deployment: {', '.join(self.targets)}",
+                *files,
+            ])
         policy = "Merge supplied fields; preserve omitted fields" if self.options.mode == "register" else "Create missing documents; preserve existing documents"
         lines = [
             f"Mode: {'Registration' if self.options.mode == 'register' else 'Tenant provision'}",
@@ -59,6 +84,7 @@ class Plan:
             f"Policy: {policy}",
             f"Document candidates: {len(self.documents)}",
             f"Deployment: {', '.join(self.targets) or 'None'}",
+            *files,
         ]
         if self.options.mode == "tenant":
             lines.append(f"School year: {self.options.school_year} (existing current year is retained)")

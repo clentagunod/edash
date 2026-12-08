@@ -101,7 +101,7 @@ provider logs are unchanged.
 
 ## 4. Generate the tenant Firestore structure
 
-For a desktop alternative, run `conda activate provisionenv` and `python main.py` from the root to open **Edash Provision**. Its Tenant provision mode includes the documented defaults, custom JSON structure support, optional service-key authentication, rule/index checkboxes, offline dry run, command preview, and logs. Registration mode handles central school entries separately. The app is self-contained in `main.py` plus `src/edash_provision/`; see the [desktop guide](./src/edash_provision/README.md) for dependencies and how to copy it into another project. Its optional initial administrator profile requires an existing Firebase Authentication UID.
+For a desktop alternative, run `conda activate provisionenv` and `python main.py` from the root to open **Edash Provision**. Its Tenants page provisions the documented defaults or a custom JSON structure, with optional rules and index deployment and an offline dry run. Its Registry and Registrations pages handle central school entries. The app is self-contained in `src/edash_provision/`; see the [setup guide](./src/edash_provision/SETUP_GUIDE.md) for installation and the service account roles that rules and index deployment need. Its optional initial administrator profile requires an existing Firebase Authentication UID.
 
 The project constructs the required Firestore documents directly with Firebase Admin; Firestore does not have empty collections to create independently. The bootstrap command creates the structure documents and school-year metadata. It does not import a JSON schema file.
 

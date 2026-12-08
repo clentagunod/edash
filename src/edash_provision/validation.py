@@ -14,6 +14,7 @@ from .models import ASSETS, Document, Options, Plan, ProvisionError
 
 MAX_JSON_BYTES = 2 * 1024 * 1024
 MAX_DOCUMENTS = 400
+MAX_RULES_BYTES = 256 * 1024
 PROJECT_PATTERN = re.compile(r"[a-z][a-z0-9-]{4,28}[a-z0-9]")
 SECRET_KEYS = {"privatekey", "privatekeyid", "clientsecret", "refreshtoken", "accesstoken", "password", "serviceaccount", "serviceaccountjson"}
 SCHOOL_TYPE_ALIASES = {
@@ -264,29 +265,70 @@ def validate_service_account(path: Path, project: str) -> dict:
     return value
 
 
+def read_rules(path: Path, kind: str) -> str:
+    """Read a rules file and refuse the other kind of project's rules, which would lock the website out."""
+    try:
+        raw = path.read_bytes()
+        text = raw.decode("utf-8-sig").replace("\r\n", "\n")
+    except (OSError, UnicodeError) as exc:
+        raise ProvisionError(f"Cannot read the rules file {path.name}. Choose a UTF-8 .rules file, or copy the complete app folder.") from exc
+    if len(raw) > MAX_RULES_BYTES:
+        raise ProvisionError("The rules file exceeds Firebase's 256 KB limit.")
+    code = re.sub(r"//[^\n]*", "", text)
+    if not re.search(r"service\s+cloud\.firestore", code):
+        raise ProvisionError(f"{path.name} is not a Firestore rules file.")
+    expected, other = ("schools", "schoolYears") if kind == "registry" else ("schoolYears", "schools")
+    if not re.search(rf"match\s+/{expected}/", code) or re.search(rf"match\s+/{other}/", code):
+        raise ProvisionError(f"{path.name} does not look like {kind} rules. Deploying it to a {kind} project could block access.")
+    return text
+
+
+def read_indexes(path: Path) -> dict:
+    value, _ = read_json(path)
+    entries = value.get("indexes")
+    if not isinstance(entries, list) or len(entries) > 200:
+        raise ProvisionError("The index file must contain an indexes list, like firebase.index.json.")
+    if value.get("fieldOverrides"):
+        raise ProvisionError("fieldOverrides are not supported here. Add single-field exemptions in Firebase Console instead.")
+    for entry in entries:
+        fields = entry.get("fields") if isinstance(entry, dict) else None
+        if not isinstance(fields, list) or not fields or not re.fullmatch(r"[A-Za-z0-9_.-]{1,200}", str(entry.get("collectionGroup") or "")) \
+                or entry.get("queryScope", "COLLECTION") not in {"COLLECTION", "COLLECTION_GROUP"} \
+                or not all(isinstance(item, dict) and isinstance(item.get("fieldPath"), str) and item["fieldPath"]
+                           and sum(key in item for key in ("order", "arrayConfig", "vectorConfig")) == 1 for item in fields):
+            raise ProvisionError("Each index needs collectionGroup, an optional queryScope, and fields with one order, arrayConfig, or vectorConfig.")
+    return value
+
+
 def prepare_plan(options: Options, expected_hash: str = "") -> Plan:
     validate_project(options.project)
-    if options.mode not in {"register", "tenant"}:
-        raise ProvisionError("Choose Registration or Tenant provision.")
-    if options.mode == "register" and options.deploy_indexes:
-        raise ProvisionError("Index deployment belongs to Tenant provision.")
+    if options.mode not in {"register", "tenant", "deploy"} or options.target_kind not in {"registry", "tenant"}:
+        raise ProvisionError("Choose Registration, Tenant provision, or a deployment target.")
+    if options.target_kind == "registry" and options.deploy_indexes:
+        raise ProvisionError("Index deployment belongs to tenant projects. The central registry needs no indexes.")
+    if options.mode == "deploy" and not (options.deploy_rules or options.deploy_indexes):
+        raise ProvisionError("Choose rules, indexes, or both to deploy.")
     if options.mode == "tenant":
         validate_year(options.school_year)
-    value, source_hash = read_json(options.source)
-    if expected_hash and source_hash != expected_hash:
-        raise ProvisionError("The JSON file changed after review. Review the updated file before running again.")
     if options.service_account:
         validate_service_account(options.service_account, options.project)
-    if options.mode == "register":
-        documents, paths = (validate_registration(value, options.project),), ()
-    else:
-        documents, paths = validate_structure(value, options)
-    writes = [make_write(options.project, doc.path, doc.data, merge=options.mode == "register") for doc in documents]
-    if any(len(json.dumps(write).encode("utf-8")) > 900_000 for write in writes) or len(json.dumps(writes).encode("utf-8")) > 8_000_000:
-        raise ProvisionError("Planned document data is too large. Split the custom structure into smaller files.")
-    try:
-        rules = (ASSETS / ("school-registry.rules" if options.mode == "register" else "firestore.rules")).read_text(encoding="utf-8") if options.deploy_rules else None
-        indexes = read_json(ASSETS / "firebase.index.json")[0] if options.deploy_indexes else None
-    except OSError as exc:
-        raise ProvisionError("Bundled deployment assets are missing. Copy the complete edash_provision folder.") from exc
+    documents, paths, source_hash = (), (), ""
+    if options.mode != "deploy":
+        # Every school type shares one structure; a custom file is optional.
+        source = options.source or (ASSETS / "tenant-structure.json" if options.mode == "tenant" else None)
+        if source is None:
+            raise ProvisionError("Choose a school registration JSON file.")
+        value, source_hash = read_json(source)
+        if expected_hash and source_hash != expected_hash:
+            raise ProvisionError("The JSON file changed after review. Review the updated file before running again.")
+        if options.mode == "register":
+            documents = (validate_registration(value, options.project),)
+        else:
+            documents, paths = validate_structure(value, options)
+        writes = [make_write(options.project, doc.path, doc.data, merge=options.mode == "register") for doc in documents]
+        if any(len(json.dumps(write).encode("utf-8")) > 900_000 for write in writes) or len(json.dumps(writes).encode("utf-8")) > 8_000_000:
+            raise ProvisionError("Planned document data is too large. Split the custom structure into smaller files.")
+    bundled = ASSETS / ("school-registry.rules" if options.target_kind == "registry" else "firestore.rules")
+    rules = read_rules(options.rules_file or bundled, options.target_kind) if options.deploy_rules else None
+    indexes = read_indexes(options.indexes_file or ASSETS / "firebase.index.json") if options.deploy_indexes else None
     return Plan(options, documents, source_hash, rules, indexes, paths)

@@ -40,6 +40,8 @@ In Apps Script, open **Project Settings → Script properties → Add script pro
 | `REGISTRATION_SHARED_SECRET` | Your generated secret |
 | `REGISTRATION_BASE_URL` | `https://register.edash.online/` |
 
+Optional, for the Edash Provision desktop app: add `REGISTRATION_READER_SECRET` with a **different** random value of at least 32 characters. It allows only the read-only `listSchoolRegistrations` action, which returns the newest 500 rows of both tabs without invitation token hashes. The relay's shared secret cannot list registrations, the reader secret cannot submit them, and the Vercel relay does not forward the action. Do not put the reader secret in Vercel. Deploy the script as a **new version** after updating it. Sheet columns do not change. See the [app's setup guide](./src/edash_provision/SETUP_GUIDE.md#part-d-registration-sheet).
+
 In the editor, select and run **initializeRegistrationSheets** once. Authorize the required spreadsheet access for your own script. This creates **Requests** and **Registrations**, including their headers. Reload the spreadsheet to see the **E-Dash registration** menu. The first authenticated initial submission can also create missing/empty tabs automatically; existing nonempty tabs with different headers are never overwritten. Initial requests appear in **Requests**, not the default **Sheet1** tab.
 
 Run **checkRegistrationSetup** in the Apps Script editor for a read-only check. Its execution log reports `secretConfigured`, `spreadsheetConfigured`, `spreadsheetAccessible`, `matchesBoundSpreadsheet`, and the two tab states without printing credentials, spreadsheet IDs, or applicant data. If `matchesBoundSpreadsheet` is false, the configured spreadsheet is different from the one containing the bound script; verify `SPREADSHEET_ID` before submitting. `ready: true` with `missing`/`empty` tab states means the next authenticated initial submission can initialize them. This checks Script Properties and Sheets access; the Vercel variables and web-app deployment must still be configured separately.
@@ -172,7 +174,7 @@ The form validates that the link is an HTTPS Google Drive folder/file link and r
 
 ## 9. Map the completed profile into manual provisioning
 
-The `schoolProfileJson` cell is a normal school profile draft, deliberately missing deployment settings. Copy/review it and merge it into your school registration JSON or the Edash Provision tool using the existing [setup guide](./SETUP_README.md).
+The `schoolProfileJson` cell is a normal school profile draft, deliberately missing deployment settings. The **Registrations** page in the Edash Provision app does this for you. To do it manually, copy/review it and merge it into your school registration JSON using the existing [setup guide](./SETUP_README.md).
 
 | Registration input | Registry destination |
 | --- | --- |

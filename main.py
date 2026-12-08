@@ -1,19 +1,7 @@
-"""Edash Provision: GUI entry point and portable command-line interface."""
+"""Convenience launcher. The app itself lives entirely in src/edash_provision."""
 
 from pathlib import Path
-import sys
-
-
-def main() -> int:
-    source = Path(__file__).resolve().parent / "src"
-    sys.path.insert(0, str(source))
-    if sys.argv[1:]:
-        from edash_provision.cli import main as command_main
-        return command_main()
-    from edash_provision.gui import launch
-    launch()
-    return 0
-
+import runpy
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    runpy.run_path(str(Path(__file__).resolve().parent / "src" / "edash_provision"), run_name="__main__")

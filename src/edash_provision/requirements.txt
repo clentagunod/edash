@@ -1,2 +1,3 @@
-# Tkinter is provided by Python/conda. No Firebase Admin SDK or gRPC is needed.
+# No Firebase Admin SDK, gRPC, Node.js, or Firebase CLI is needed.
+PySide6-Essentials>=6.8,<7
 google-auth[requests]>=2.40.0,<3

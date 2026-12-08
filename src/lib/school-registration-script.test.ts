@@ -21,7 +21,7 @@ function setup(initialize = true) {
   let dialog = '';
   let active: any;
   const sheets = new Map<string, any>();
-  const properties = { SPREADSHEET_ID: 'test-book', REGISTRATION_SHARED_SECRET: secret, REGISTRATION_BASE_URL: 'https://register.edash.online/' };
+  const properties: Record<string, string> = { SPREADSHEET_ID: 'test-book', REGISTRATION_SHARED_SECRET: secret, REGISTRATION_BASE_URL: 'https://register.edash.online/' };
   const cache = new Map();
   let locked = false;
   const lock = { waitLock() { locked = true; }, tryLock() { locked = true; return true; },
@@ -243,5 +243,66 @@ describe('Google Sheets school onboarding', () => {
     app.sheets.get('Requests').data[1][12] = '';
     expect(app.call('submitCompleteSchoolRegistration', payload).data.registrationId).toBe(saved.data.registrationId);
     expect(app.records('Registrations')).toHaveLength(1);
+  });
+});
+
+describe('Registration reader for the desktop app', () => {
+  const readerSecret = 'reader-only-secret-that-is-at-least-32-chars';
+  const list = (app: ReturnType<typeof setup>, payload: object) =>
+    app.context.doPost({ postData: { contents: JSON.stringify({ action: 'listSchoolRegistrations', ...payload }) } });
+
+  it('returns submissions newest first without invitation token hashes, and writes nothing', () => {
+    const app = setup();
+    app.properties.REGISTRATION_READER_SECRET = readerSecret;
+    app.call('submitSchoolRegistration', initial);
+    const token = app.invite();
+    app.call('submitCompleteSchoolRegistration', { token, privacyAcknowledged: true, driveSharingConfirmed: true, fields: { ...fields, schoolType: 'JHS' } });
+    app.call('submitSchoolRegistration', { ...initial, schoolId: '009999', email: 'second@example.com' });
+    const before = JSON.stringify([...app.sheets.values()].map((sheet) => sheet.data));
+    const result = list(app, { readerSecret });
+    expect(result).toMatchObject({ ok: true, data: { truncated: false } });
+    expect(result.data.requests.map((row) => row.schoolId)).toEqual(['009999', '001234']);
+    expect(result.data.registrations).toHaveLength(1);
+    expect(result.data.registrations[0]).toMatchObject({ officialSchoolId: '001234', schoolType: 'JHS', status: 'Awaiting setup' });
+    const hash = app.records('Requests')[0].invitationTokenHash;
+    expect(hash).toMatch(/^[a-f0-9]{64}$/);
+    expect(JSON.stringify(result)).not.toContain(hash);
+    expect(JSON.stringify(result)).not.toContain('invitationTokenHash');
+    expect(JSON.stringify([...app.sheets.values()].map((sheet) => sheet.data))).toBe(before);
+  });
+
+  it('refuses a missing, wrong, unconfigured, or reused secret without returning rows', () => {
+    const app = setup();
+    app.call('submitSchoolRegistration', initial);
+    const refuse = (payload: object, code: string) => {
+      const result = list(app, payload);
+      expect(result).toMatchObject({ ok: false, code });
+      expect(result.data).toBeUndefined();
+      expect(JSON.stringify(result)).not.toContain(initial.email);
+    };
+    refuse({ readerSecret }, 'REGISTRATION_READER_SECRET_MISSING');
+    app.properties.REGISTRATION_READER_SECRET = secret;
+    refuse({ readerSecret: secret }, 'REGISTRATION_READER_SECRET_MISSING');
+    app.properties.REGISTRATION_READER_SECRET = readerSecret;
+    for (const payload of [{}, { readerSecret: 'wrong' }, { readerSecret: '' }, { readerSecret: 7 }, { sharedSecret: secret }, { readerSecret: secret }]) {
+      refuse(payload, 'REGISTRATION_READER_SECRET_MISMATCH');
+    }
+  });
+
+  it('does not let the reader secret submit registrations', () => {
+    const app = setup();
+    app.properties.REGISTRATION_READER_SECRET = readerSecret;
+    expect(app.call('submitSchoolRegistration', { ...initial, sharedSecret: readerSecret })).toMatchObject({ ok: false, status: 403 });
+    expect(app.records('Requests')).toHaveLength(0);
+  });
+
+  it('reports empty tabs as an empty list and missing tabs as a setup error', () => {
+    const app = setup();
+    app.properties.REGISTRATION_READER_SECRET = readerSecret;
+    expect(list(app, { readerSecret })).toMatchObject({ ok: true, data: { requests: [], registrations: [], truncated: false } });
+    const empty = setup(false);
+    empty.properties.REGISTRATION_READER_SECRET = readerSecret;
+    expect(list(empty, { readerSecret })).toMatchObject({ ok: false, code: 'REGISTRATION_SHEETS_NOT_INITIALIZED' });
+    expect(empty.sheets.size).toBe(0);
   });
 });

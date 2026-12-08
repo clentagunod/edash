@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from edash_provision.cli import command_for, main
 from edash_provision.asset_reference import normalize_asset_reference
 from edash_provision.codec import SERVER_TIMESTAMP, encode_document, encode_value, make_write
-from edash_provision.deployment import OutputRedactor, deploy, display_command, redact_output
+from edash_provision.deployment import AccessReport, OutputRedactor, redact_output
 from edash_provision.firestore import FirestoreClient, provision_documents
 from edash_provision.models import ASSETS, Cancelled, Options, ProvisionError
 from edash_provision.runner import run_plan
@@ -100,13 +100,12 @@ class ProvisionTests(unittest.TestCase):
         defaults, _ = read_json(ASSETS / "user-preferences.json")
         self.assertEqual(profile["teacherPrefs"], {**defaults, "theme": "Forest", "inspectLearner": False})
 
-    def test_dry_run_never_authenticates_or_discovers_cli(self):
+    def test_dry_run_never_authenticates(self):
         plan = prepare_plan(replace(self.options, deploy_rules=True, deploy_indexes=True))
         log = []
-        with patch("edash_provision.runner.authorized_session") as auth, patch("edash_provision.runner.firebase_command") as cli:
+        with patch("edash_provision.runner.authorized_session") as auth:
             run_plan(plan, dry_run=True, log=log.append)
         auth.assert_not_called()
-        cli.assert_not_called()
         self.assertIn("DRY RUN COMPLETE", log[-1])
         self.assertIsNotNone(plan.rules)
 
@@ -213,6 +212,8 @@ class ProvisionTests(unittest.TestCase):
 
     def test_logo_paths_and_hosted_urls_match_website_contract(self):
         fixture = Path(__file__).resolve().parents[3] / "shared/asset-reference-cases.json"
+        if not fixture.is_file():
+            self.skipTest("The website's shared cases are only available inside its repository.")
         cases = json.loads(fixture.read_text(encoding="utf-8"))
         data = self.registration()
         for case in cases["accepted"]:
@@ -329,33 +330,36 @@ class ProvisionTests(unittest.TestCase):
             provision_documents(plan, client, lambda _: None)
         client.commit.assert_not_called()
 
-    def test_cli_is_preflighted_before_any_database_write(self):
+    def test_missing_permissions_stop_before_any_database_write(self):
         plan = prepare_plan(replace(self.options, deploy_rules=True))
-        with patch("edash_provision.runner.firebase_command", side_effect=ProvisionError("CLI missing")), patch("edash_provision.runner.authorized_session") as auth:
-            with self.assertRaisesRegex(ProvisionError, "CLI missing"):
+        with patch("edash_provision.runner.authorized_session"), patch("edash_provision.runner.check_access", return_value=AccessReport(True, ("firebaserules.releases.create",))), \
+                patch("edash_provision.runner.provision_documents") as provision, patch("edash_provision.runner.deploy") as deploy:
+            with self.assertRaisesRegex(ProvisionError, r"nothing was changed[\s\S]*Firebase Rules Admin.*roles/firebaserules.admin.*firebaserules.releases.create"):
                 run_plan(plan, dry_run=False, log=lambda _: None)
-            auth.assert_not_called()
+        provision.assert_not_called()
+        deploy.assert_not_called()
 
     def test_deployment_failure_reports_database_step_was_completed(self):
         plan = prepare_plan(replace(self.options, deploy_rules=True))
-        with patch("edash_provision.runner.firebase_command", return_value=["node", "firebase.js"]), patch("edash_provision.runner.authorized_session"), patch("edash_provision.runner.FirestoreClient"), patch("edash_provision.runner.provision_documents", return_value=(9, 0)), patch("edash_provision.runner.deploy", side_effect=ProvisionError("deployment refused")):
+        with patch("edash_provision.runner.authorized_session"), patch("edash_provision.runner.check_access", return_value=AccessReport(True, ())), \
+                patch("edash_provision.runner.FirestoreClient"), patch("edash_provision.runner.provision_documents", return_value=(9, 0)), \
+                patch("edash_provision.runner.deploy", side_effect=ProvisionError("deployment refused")):
             with self.assertRaisesRegex(ProvisionError, "Database step completed.*Database changes are retained"):
                 run_plan(plan, dry_run=False, log=lambda _: None)
 
-    def test_deployment_uses_isolated_config_and_selected_key_without_shell(self):
-        plan = prepare_plan(replace(self.options, deploy_rules=True, deploy_indexes=True))
-        plan = replace(plan, options=replace(plan.options, service_account=self.folder / "key with spaces.json"))
-        captured = {}
-        def capture(command, workdir, env, cancel, log):
-            captured.update(command=command, config=json.loads((workdir / "firebase.json").read_text()), env=env)
-            self.assertEqual((workdir / "firestore.rules").read_text(encoding="utf-8"), plan.rules)
-        with patch("edash_provision.deployment._run", side_effect=capture), patch.dict(os.environ, {"FIREBASE_TOKEN": "not-used"}):
-            deploy(plan, ["node", "firebase.js"], Event(), lambda _: None)
-        self.assertEqual(set(captured["config"]), {"firestore"})
-        self.assertNotIn("--force", captured["command"])
-        self.assertIn("firestore:rules,firestore:indexes", captured["command"])
-        self.assertNotIn("FIREBASE_TOKEN", captured["env"])
-        self.assertEqual(captured["env"]["GOOGLE_APPLICATION_CREDENTIALS"], str(plan.options.service_account.resolve()))
+    def test_default_structure_is_used_unless_a_file_is_chosen(self):
+        default = prepare_plan(replace(self.options, source=None))
+        self.assertEqual([doc.path for doc in default.documents], [doc.path for doc in prepare_plan(self.options).documents])
+        custom = self.write({"format": "edash-tenant-provision", "version": 1, "documents": [{"path": "settings/only", "data": {"x": 1}}]})
+        self.assertEqual([doc.path for doc in prepare_plan(replace(self.options, source=custom)).documents], ["settings/only"])
+        with self.assertRaises(ProvisionError):
+            prepare_plan(Options("register", "central-registry"))
+
+    def test_default_structure_has_no_school_type_differences(self):
+        # High schools show NLPA, but every school keeps the dropouts collection.
+        text = (ASSETS / "tenant-structure.json").read_text(encoding="utf-8")
+        self.assertNotIn("nlpa", text.lower())
+        self.assertIn("schoolYears/{schoolYear}/dropouts/{LRN}", text)
 
     def test_optional_admin_profile_does_not_create_fake_auth_accounts(self):
         plan = prepare_plan(replace(self.options, admin_uid="existing-auth-uid", admin_email="admin@example.edu"))
@@ -388,15 +392,21 @@ class ProvisionTests(unittest.TestCase):
         self.assertIn("hidden", redactor.line("-----END PRIVATE KEY-----"))
         self.assertEqual(redactor.line("Deployment complete"), "Deployment complete")
 
-    def test_standalone_copy_runs_without_website_sources(self):
+    def test_folder_runs_alone_after_being_moved_and_renamed(self):
         package = Path(__file__).resolve().parents[1]
-        root = package.parents[1]
-        shutil.copy2(root / "main.py", self.folder / "main.py")
-        shutil.copytree(package, self.folder / "src/edash_provision", ignore=shutil.ignore_patterns("node_modules", "__pycache__", "tests"))
-        result = subprocess.run([sys.executable, str(self.folder / "main.py"), "tenant", "--project", "sample-tenant", "--dry-run"], cwd=self.folder, text=True, encoding="utf-8", capture_output=True, timeout=20)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Document candidates: 10", result.stdout)
-        self.assertIn("DRY RUN COMPLETE", result.stdout)
+        moved = self.folder / "My Provision App"
+        shutil.copytree(package, moved, ignore=shutil.ignore_patterns("__pycache__", "tests", "data"))
+        environment = {key: value for key, value in os.environ.items() if key not in {"PYTHONPATH", "GOOGLE_APPLICATION_CREDENTIALS"}}
+        commands = [[sys.executable, str(moved)]]
+        if os.name == "nt":
+            commands.append([os.environ.get("COMSPEC", "cmd.exe"), "/d", "/c", str(moved / "run.bat")])
+        for command in commands:
+            with self.subTest(command=command[-1]):
+                result = subprocess.run([*command, "tenant", "--project", "sample-tenant", "--deploy-rules", "--deploy-indexes", "--dry-run"], cwd=self.folder,
+                                        env=environment, text=True, encoding="utf-8", capture_output=True, timeout=60)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("Document candidates: 10", result.stdout)
+                self.assertIn("DRY RUN COMPLETE", result.stdout)
 
 
 if __name__ == "__main__":

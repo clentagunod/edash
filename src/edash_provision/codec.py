@@ -94,3 +94,19 @@ def make_write(project: str, path: str, data: dict, *, merge: bool = False) -> d
     if transforms:
         write["updateTransforms"] = transforms
     return write
+
+
+def decode_value(value: dict) -> Any:
+    """Decode a Firestore REST value. Timestamps and references stay strings."""
+    if not isinstance(value, dict) or len(value) != 1:
+        return None
+    kind, item = next(iter(value.items()))
+    if kind == "mapValue":
+        return decode_fields(item.get("fields", {}))
+    if kind == "arrayValue":
+        return [decode_value(entry) for entry in item.get("values", [])]
+    return int(item) if kind == "integerValue" else item
+
+
+def decode_fields(fields: dict) -> dict:
+    return {key: decode_value(value) for key, value in fields.items()}

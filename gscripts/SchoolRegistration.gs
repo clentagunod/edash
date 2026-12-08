@@ -2,8 +2,11 @@
  * E-Dash school onboarding. Use a NEW spreadsheet-bound Apps Script project.
  * Script properties: SPREADSHEET_ID, REGISTRATION_SHARED_SECRET,
  * REGISTRATION_BASE_URL (https://register.edash.online/).
+ * Optional: REGISTRATION_READER_SECRET lets the Edash Provision desktop app list
+ * registrations. It must differ from REGISTRATION_SHARED_SECRET.
  * Deploy as a web app: Execute as Me; access Anyone.
- * The secret-authenticated Vercel relay is the only supported HTTP client.
+ * Supported HTTP clients: the secret-authenticated Vercel relay (submissions) and
+ * the Edash Provision desktop app (read-only list, with its own secret).
  * No Firebase writes, account creation, or outgoing emails occur here.
  */
 var EDASH_REQUEST_HEADERS = [
@@ -125,6 +128,8 @@ function doPost(e) {
     if (!raw || raw.length > 24576) edashReject_(400, 'Invalid registration data.');
     var payload;
     try { payload = JSON.parse(raw); } catch (ignored) { edashReject_(400, 'Invalid registration data.'); }
+    // The relay's secret cannot list registrations, and the reader's secret cannot submit them.
+    if (payload && payload.action === 'listSchoolRegistrations') return edashJson_({ ok: true, data: edashListRegistrations_(payload) });
     var secret = (PropertiesService.getScriptProperties().getProperty('REGISTRATION_SHARED_SECRET') || '').trim();
     if (secret.length < 32) edashReject_(503, 'School registration is not configured yet. Please contact the E-Dash team.', 'REGISTRATION_SECRET_MISSING');
     if (!payload || Array.isArray(payload) || typeof payload.sharedSecret !== 'string' ||
@@ -171,6 +176,37 @@ function doPost(e) {
       error: error.publicStatus ? error.message : 'Registration could not be saved. Please try again later.',
       code: error.publicCode || (error.publicStatus ? undefined : 'REGISTRATION_STORAGE_UNAVAILABLE') });
   } finally { if (lock && lock.hasLock()) lock.releaseLock(); }
+}
+
+/** Read-only list for the E-Dash team's desktop app. Invitation token hashes are never returned. */
+function edashListRegistrations_(payload) {
+  var properties = PropertiesService.getScriptProperties();
+  var secret = (properties.getProperty('REGISTRATION_READER_SECRET') || '').trim();
+  var shared = (properties.getProperty('REGISTRATION_SHARED_SECRET') || '').trim();
+  if (secret.length < 32 || secret === shared) {
+    edashReject_(503, 'The registration reader is not configured.', 'REGISTRATION_READER_SECRET_MISSING');
+  }
+  if (typeof payload.readerSecret !== 'string' || !edashEqual_(edashHash_(payload.readerSecret), edashHash_(secret))) {
+    edashReject_(403, 'Registration access denied.', 'REGISTRATION_READER_SECRET_MISMATCH');
+  }
+  var book = edashBook_();
+  var requests = edashNewestRows_(edashSheet_(book, 'Requests', EDASH_REQUEST_HEADERS, false), EDASH_REQUEST_HEADERS);
+  var registrations = edashNewestRows_(edashSheet_(book, 'Registrations', EDASH_REGISTRATION_HEADERS, false), EDASH_REGISTRATION_HEADERS);
+  requests.rows.forEach(function (row) { delete row.invitationTokenHash; });
+  return { requests: requests.rows, registrations: registrations.rows, truncated: requests.truncated || registrations.truncated };
+}
+
+/** The newest 500 rows, newest first, read in one call. */
+function edashNewestRows_(sheet, headers) {
+  var count = Math.max(0, sheet.getLastRow() - 1);
+  var take = Math.min(count, 500);
+  var values = take ? sheet.getRange(count - take + 2, 1, take, headers.length).getDisplayValues() : [];
+  var rows = values.filter(function (cells) { return cells[0]; }).map(function (cells) {
+    var row = {};
+    headers.forEach(function (key, index) { row[key] = cells[index]; });
+    return row;
+  });
+  return { rows: rows.reverse(), truncated: count > take };
 }
 
 function edashSubmitRequest_(sheet, payload) {

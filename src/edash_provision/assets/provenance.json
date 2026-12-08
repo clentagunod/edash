@@ -1,7 +1,7 @@
 {
   "snapshotDate": "2026-12-01",
   "websiteSchemaVersion": 3,
-  "appVersion": "1.0.0",
+  "appVersion": "2.0.0",
   "sources": [
     "SETUP_README.md",
     "school-registration.example.json",

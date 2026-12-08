@@ -1,32 +1,28 @@
 """Small authenticated Firestore REST client, with bounded requests and no gRPC dependency."""
 
 from copy import deepcopy
-import json
+from pathlib import Path
 from threading import Event
 from typing import Callable
 
 from .codec import make_write
-from .models import Cancelled, Plan, ProvisionError
+from .google_api import check_cancel, google_request
+from .models import Plan, ProvisionError
 from .validation import validate_service_account
 
 SCOPES = ("https://www.googleapis.com/auth/cloud-platform",)
 
 
-def check_cancel(cancel: Event) -> None:
-    if cancel.is_set():
-        raise Cancelled("Cancellation requested. Completed remote operations are retained; inspect the log before retrying.")
-
-
-def authorized_session(plan: Plan):
+def authorized_session(project: str, key: Path | None):
     try:
         import google.auth
         from google.auth.transport.requests import AuthorizedSession
         from google.oauth2 import service_account
     except ImportError as exc:
-        raise ProvisionError("Google authentication dependency is missing. Install src/edash_provision/requirements.txt in provisionenv.") from exc
+        raise ProvisionError("Google authentication dependency is missing. Install requirements.lock.txt from the app folder.") from exc
     try:
-        if plan.options.service_account:
-            info = validate_service_account(plan.options.service_account, plan.options.project)
+        if key:
+            info = validate_service_account(key, project)
             credentials = service_account.Credentials.from_service_account_info(info, scopes=SCOPES)
         else:
             credentials, _ = google.auth.default(scopes=SCOPES)
@@ -46,28 +42,15 @@ class FirestoreClient:
         self.base = f"https://firestore.googleapis.com/v1/{self.database}"
 
     def request(self, method: str, url: str, payload=None):
-        check_cancel(self.cancel)
-        try:
-            response = self.session.request(method, url, json=payload, timeout=(10, 45), max_allowed_time=80)
-        except Exception as exc:
-            # Authentication/network exceptions may contain sensitive request details.
-            raise ProvisionError("Google request failed or timed out. Check connectivity and credentials. If a commit was in flight, verify the project before retrying; it may have completed.") from exc
-        if not response.ok:
-            code = response.status_code
-            explanations = {
-                400: "Google rejected the request. Check document values and ensure the database uses Firestore Native mode.",
-                401: "Google credentials were rejected. Check that the service key is valid and has not been revoked.",
-                403: "Permission denied. The selected identity needs Firestore read/write permissions on this project; ensure the API is enabled.",
-                404: "The project or (default) Firestore database was not found. Create the database in Firebase Console first.",
-                409: "A document changed during provisioning. The atomic document commit was rejected. Review and retry the create-only operation.",
-                412: "A document precondition failed. Review and retry; existing documents are protected.",
-                429: "Google quota/rate limit reached. Wait before retrying.",
-            }
-            raise ProvisionError(f"HTTP {code}: {explanations.get(code, 'Google service error. A commit may have completed; verify remote state before retrying.')} ")
-        try:
-            return response.json()
-        except (ValueError, json.JSONDecodeError) as exc:
-            raise ProvisionError("Google returned an unexpected response. If a commit was sent, verify remote state before retrying.") from exc
+        return google_request(self.session, self.cancel, method, url, payload, explanations={
+            400: "Google rejected the request. Check document values and ensure the database uses Firestore Native mode.",
+            401: "Google credentials were rejected. Check that the service key is valid and has not been revoked.",
+            403: "Permission denied. The selected identity needs Firestore read/write permissions on this project; ensure the API is enabled.",
+            404: "The project or (default) Firestore database was not found. Create the database in Firebase Console first.",
+            409: "A document changed during provisioning. The atomic document commit was rejected. Review and retry the create-only operation.",
+            412: "A document precondition failed. Review and retry; existing documents are protected.",
+            429: "Google quota/rate limit reached. Wait before retrying.",
+        })
 
     def preflight(self) -> None:
         database = self.request("GET", self.base)

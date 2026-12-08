@@ -25,6 +25,8 @@ apps-script/
 .env.example
 py_source/
 __pycache__/
+src/edash_provision/data/
+src/edash_provision/.venv/
 *.py[cod]
 
 # Keep Cloudflare Worker source, config, and migrations in Git.
